@@ -1,6 +1,6 @@
 ---
-// 左下角 2D 看板娘：刷新（换姿势/重新加载）+ 换装（多个模型轮换），选择存 localStorage。
-// live2d 库与模型按需加载，库只加载一次，换模型 = 清容器重新 loadlive2d。
+// 左下角桌宠：Live2D 看板娘 / KuroCat 打字猫 二选一，切换器切换，选择存 localStorage。
+// 两个引擎都按需加载：选到谁、且没被收起时才下载对应资源。
 // 注意：loadlive2d 直接对容器元素调 getContext，所以容器必须是 <canvas> 而不是 div。
 const MODELS = [
   { id: 'koharu',  label: '小春' },
@@ -15,62 +15,63 @@ const MODELS = [
   { id: 'chitose', label: '千岁' },
 ];
 ---
-<div id="model-widget" class="model-widget" data-mode="2d">
+<div id="pet-widget" class="pet-widget" data-pet="live2d" data-mode="2d">
   <canvas id="live2d-container" class="model-stage" width="300" height="400"></canvas>
-  <div class="model-switch" role="group" aria-label="看板娘控制">
-    <button class="ms-btn" id="ms-refresh" title="刷新看板娘">↻</button>
-    <button class="ms-btn" id="ms-skin" title="换一个模型"><span id="ms-skin-label">换装</span></button>
-    <button class="ms-btn" id="ms-toggle" title="显示/隐藏看板娘" data-open="1">–</button>
+  <div id="kuro-stage" class="kuro-stage"><canvas id="kuro-canvas" aria-label="打字小黑猫"></canvas></div>
+
+  <div class="pet-controls" role="group" aria-label="桌宠控制">
+    <div class="pet-switch" role="group" aria-label="选择桌宠">
+      <button class="pet-tab" id="pet-live2d" type="button" aria-pressed="true">🌸 看板娘</button>
+      <button class="pet-tab" id="pet-kuro" type="button" aria-pressed="false">🐈‍⬛ 打字猫</button>
+    </div>
+    <div class="pet-actions" role="group" aria-label="当前桌宠操作">
+      <button class="pet-btn" id="ms-refresh" type="button" title="刷新看板娘">↻</button>
+      <button class="pet-btn" id="ms-skin" type="button" title="换一个模型"><span id="ms-skin-label">换装</span></button>
+      <button class="pet-btn" id="kuro-sound" type="button" title="开启猫叫音效" aria-pressed="false">🔇</button>
+      <button class="pet-btn" id="ms-toggle" type="button" title="显示/隐藏桌宠">–</button>
+    </div>
   </div>
 </div>
 
 <script>
-  const KEY_MODE = 'kanban-mode';
+  const KEY_MODE = 'kanban-mode';       // 2d / off（沿用旧 key，兼容已有访客的选择）
+  const KEY_KIND = 'pet-kind';          // live2d / kuro
   const KEY_SKIN = 'kanban-skin';
+  const KEY_SOUND = 'kuro-sound';
   const MODELS = ['koharu', 'shizuku', 'miku', 'z16', 'haruto', 'tororo', 'izumi', 'tsumiki', 'nico', 'chitose'];
   const CDN = (m: string) => 'https://cdn.jsdelivr.net/npm/live2d-widget-model-' + m + '@1.0.5/assets/' + m + '.model.json';
 
-  const widget = () => document.getElementById('model-widget');
+  const widget = () => document.getElementById('pet-widget');
   const stage = () => document.getElementById('live2d-container') as HTMLCanvasElement | null;
   const skinBtn = () => document.getElementById('ms-skin');
+  const kuroStage = () => document.getElementById('kuro-stage');
+  const kuroCanvas = () => document.getElementById('kuro-canvas') as HTMLCanvasElement | null;
 
   let currentSkin: string | null = null;
   let skinIndex = 0;
 
-  /* ---------- live2d 加载 ---------- */
-  let l2dReady = false;
+  /* ---------- Live2D 加载 ---------- */
   let l2dLoading = false;
+  let l2dMounted = false;
 
   function ensureLib(cb: () => void) {
-    if (window.loadlive2d) { l2dReady = true; cb(); return; }
-    if (l2dLoading) { return; } // onload 后由 mount 逻辑接管
+    if (window.loadlive2d) { cb(); return; }
+    if (l2dLoading) return; // onload 后由挂载逻辑接管
     l2dLoading = true;
     const s = document.createElement('script');
-    // 本地托管，不走 CDN：
-    // 1) 这个库上游在 master 上随时会改（我们就被 2.1.00 改过 loadlive2d 用法），
-    //    无版本号引用等于把线上稳定性押在别人一次 push 上；
-    // 2) 少一个跨域往返，国内访问更稳。
-    // 文件是 upstream 构建产物原样保存，版本 2.1.00_1。
+    // 本地托管，不走 CDN：上游 master 随时会改 loadlive2d 用法，
+    // 无版本号引用等于把线上稳定性押在别人一次 push 上；也少一个跨域往返。
     s.src = '/live2d.min.js';
-    s.onload = () => {
-      l2dReady = true;
-      l2dLoading = false;
-      cb();
-    };
-    s.onerror = () => {
-      l2dLoading = false;
-      document.getElementById('ms-refresh')?.classList.remove('is-loading');
-    };
+    s.onload = () => { l2dLoading = false; cb(); };
+    s.onerror = () => { l2dLoading = false; document.getElementById('ms-refresh')?.classList.remove('is-loading'); };
     document.head.appendChild(s);
   }
 
-  // 换模型的过渡期，库的旧 mousemove 闭包会读一次已清空的模型数据抛 TypeError（hitTestSimpleCustom）。
-  // 新模型挂载后一切正常，属于已知的良性一次性错误，这里精确静默它避免控制台噪音。
+  // 换模型过渡期，库的旧 mousemove 闭包会读一次已清空的模型数据抛 TypeError。
+  // 新模型挂载后一切正常，精确静默这个良性错误，避免控制台噪音。
   window.addEventListener('error', (ev: ErrorEvent) => {
     const st = (ev.error && ev.error.stack) || '';
-    if (st.includes('hitTestSimpleCustom') || st.includes('live2d.min.js')) {
-      ev.preventDefault();
-    }
+    if (st.includes('hitTestSimpleCustom') || st.includes('live2d.min.js')) ev.preventDefault();
   });
 
   function mount(skin: string) {
@@ -81,8 +82,7 @@ const MODELS = [
     localStorage.setItem(KEY_SKIN, skin);
     const label = document.getElementById('ms-skin-label');
     if (label) label.textContent = skin === 'koharu' ? '换装' : skin;
-    // 换模型：整体替换 canvas 元素。旧模型的内部动画循环持有旧元素引用，
-    // 替换后旧循环自然作废，避免过渡期 hitTest 读到已清空的模型数据而抛错。
+    // 整体替换 canvas：旧动画循环持有旧元素引用，替换后自然作废。
     const fresh = document.createElement('canvas');
     fresh.id = 'live2d-container';
     fresh.className = 'model-stage is-visible';
@@ -90,44 +90,187 @@ const MODELS = [
     fresh.height = 400;
     old.replaceWith(fresh);
     window.loadlive2d('live2d-container', CDN(skin));
+    l2dMounted = true;
   }
+
+  function mountLive2D() {
+    if (l2dMounted) return;
+    ensureLib(() => mount(currentSkin ?? getSavedSkin()));
+  }
+
+  /* ---------- KuroCat 打字猫（动态导入，选中才下载） ---------- */
+  let kuro: import('../vendor/kurocat/engine/catEngine').KuroCatEngine | null = null;
+  let kuroLoading = false;
+  let soundOn = false;
+
+  let enginePromise: Promise<{
+    KuroCatEngine: typeof import('../vendor/kurocat/engine/catEngine').KuroCatEngine;
+    BUILTIN_WEB_CATS: typeof import('../vendor/kurocat/web/builtinCats').BUILTIN_WEB_CATS;
+    keyboardEventToVk: typeof import('../vendor/kurocat/web/webKeyMap').keyboardEventToVk;
+    catAudio: typeof import('../vendor/kurocat/engine/audio').catAudio;
+    setActiveLocale: typeof import('../vendor/kurocat/engine/i18n').setActiveLocale;
+  } | null> | null = null;
+  function loadEngine() {
+    if (!enginePromise) {
+      enginePromise = Promise.all([
+        import('../vendor/kurocat/engine/catEngine'),
+        import('../vendor/kurocat/web/builtinCats'),
+        import('../vendor/kurocat/web/webKeyMap'),
+        import('../vendor/kurocat/engine/audio'),
+        import('../vendor/kurocat/engine/i18n'),
+      ]).then(([a, b, c, d, e]) => ({
+        KuroCatEngine: a.KuroCatEngine,
+        BUILTIN_WEB_CATS: b.BUILTIN_WEB_CATS,
+        keyboardEventToVk: c.keyboardEventToVk,
+        catAudio: d.catAudio,
+        setActiveLocale: e.setActiveLocale,
+      })).catch(() => null);
+    }
+    return enginePromise;
+  }
+
+  function stopKuro() { kuro?.stop(); }
+
+  async function bootKuro() {
+    if (kuro || kuroLoading) { kuro?.start(); return; }
+    const canvas = kuroCanvas();
+    if (!canvas) return;
+    kuroLoading = true;
+    const mods = await loadEngine();
+    kuroLoading = false;
+    // 加载期间用户可能切走了或收起了，别白启动
+    if (!mods || widget()?.dataset.pet !== 'kuro' || widget()?.dataset.mode !== '2d') return;
+    const { KuroCatEngine, BUILTIN_WEB_CATS, setActiveLocale, catAudio } = mods;
+    setActiveLocale('zh-CN');
+    catAudio.setEnabled(soundOn);
+    catAudio.setMuted(!soundOn);
+    try {
+      kuro = new KuroCatEngine(canvas, { embedded: true });
+      const black = BUILTIN_WEB_CATS.find((c) => c.id === 'black') ?? BUILTIN_WEB_CATS[0];
+      kuro.setCatAppearance('black', black);
+      kuro.setRenderScale(0.92);
+      kuro.setEyeGazeMode('window');
+      kuro.start();
+    } catch {
+      kuro = null;
+      return;
+    }
+
+    const { keyboardEventToVk } = mods;
+    const kuroActive = () => widget()?.dataset.pet === 'kuro' && widget()?.dataset.mode === '2d';
+    window.addEventListener('keydown', (e) => {
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
+      if (!kuroActive()) return;
+      const vk = keyboardEventToVk(e);
+      if (vk !== null) kuro?.onKeyDown(vk, e.repeat);
+    });
+    window.addEventListener('keyup', (e) => {
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
+      const vk = keyboardEventToVk(e);
+      if (vk !== null) kuro?.onKeyUp(vk);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!kuro || !kuroActive()) return;
+      const rect = kuroStage()!.getBoundingClientRect();
+      const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+      if (!inside) { kuro.onWindowCursor(-1, -1, false); return; }
+      const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+      kuro.onWindowCursor(relX, relY, relX > 0.22 && relX < 0.78 && relY > 0.05 && relY < 0.55);
+    }, { passive: true });
+
+    kuroStage()?.addEventListener('pointerdown', (e) => {
+      if (!kuro || !kuroActive()) return;
+      kuro.onCatTapAtClientPoint(e.clientX, e.clientY);
+    });
+  }
+
+  /* ---------- 模式 / 桌宠切换 ---------- */
+  function setSound(on: boolean) {
+    soundOn = on;
+    localStorage.setItem(KEY_SOUND, on ? '1' : '0');
+    const btn = document.getElementById('kuro-sound');
+    if (btn) {
+      btn.textContent = on ? '🔊' : '🔇';
+      btn.setAttribute('aria-pressed', String(on));
+      btn.title = on ? '关闭猫叫音效' : '开启猫叫音效';
+    }
+    void loadEngine().then((mods) => {
+      if (!mods) return;
+      mods.catAudio.setEnabled(soundOn);
+      mods.catAudio.setMuted(!soundOn);
+    });
+  }
+
+  function setPetKind(kind: 'live2d' | 'kuro') {
+    const w = widget();
+    if (!w || w.dataset.pet === kind) return;
+    w.dataset.pet = kind;
+    localStorage.setItem(KEY_KIND, kind);
+    syncTabs();
+    if (w.dataset.mode !== '2d') return;
+    if (kind === 'kuro') {
+      stopKuro();
+      void bootKuro();
+    } else {
+      stopKuro();
+      mountLive2D();
+    }
+  }
+
+  // 只切状态、不挂载（初始化时用；真正的挂载交给 startWhenIdle）
+  function applyModeState(mode: '2d' | 'off') {
+    const w = widget();
+    if (!w) return;
+    w.dataset.mode = mode;
+    localStorage.setItem(KEY_MODE, mode);
+    const t = document.getElementById('ms-toggle');
+    if (t) t.textContent = mode === '2d' ? '–' : '+';
+  }
+
+  function setMode(mode: '2d' | 'off') {
+    applyModeState(mode);
+    const w = widget();
+    if (!w) return;
+    if (mode === 'off') { stopKuro(); return; }
+    if (w.dataset.pet === 'kuro') { stopKuro(); void bootKuro(); }
+    else mountLive2D();
+  }
+
+  function syncTabs() {
+    const pet = widget()?.dataset.pet;
+    for (const [id, active] of [['pet-live2d', pet === 'live2d'], ['pet-kuro', pet === 'kuro']] as const) {
+      const b = document.getElementById(id);
+      b?.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  document.getElementById('pet-live2d')?.addEventListener('click', () => setPetKind('live2d'));
+  document.getElementById('pet-kuro')?.addEventListener('click', () => setPetKind('kuro'));
+  document.getElementById('ms-toggle')?.addEventListener('click', () => {
+    const w = widget();
+    if (w) setMode(w.dataset.mode === 'off' ? '2d' : 'off');
+  });
+  document.getElementById('kuro-sound')?.addEventListener('click', () => setSound(!soundOn));
 
   function setLoading(on: boolean) {
     document.getElementById('ms-refresh')?.classList.toggle('is-loading', on);
     skinBtn()?.classList.toggle('is-loading', on);
   }
-
-  /* ---------- 三个按钮 ---------- */
-  // 刷新：同模型重挂（换动作/重新加载）
   document.getElementById('ms-refresh')?.addEventListener('click', () => {
     setLoading(true);
     const skin = currentSkin ?? getSavedSkin();
     ensureLib(() => { mount(skin); setTimeout(() => setLoading(false), 1200); });
   });
-
-  // 换装：轮换到下一个模型
   document.getElementById('ms-skin')?.addEventListener('click', () => {
     setLoading(true);
     const next = MODELS[(skinIndex + 1) % MODELS.length];
     ensureLib(() => { mount(next); setTimeout(() => setLoading(false), 1200); });
-  });
-
-  // 显示/隐藏：收起时画布和刷新/换装一起藏，只留「+」恢复入口
-  function setActionsVisible(visible: boolean) {
-    const r = document.getElementById('ms-refresh');
-    const sk = document.getElementById('ms-skin');
-    if (r) r.style.display = visible ? '' : 'none';
-    if (sk) sk.style.display = visible ? '' : 'none';
-  }
-  document.getElementById('ms-toggle')?.addEventListener('click', () => {
-    const w = widget();
-    if (!w) return;
-    const hidden = w.dataset.mode === 'off';
-    w.dataset.mode = hidden ? '2d' : 'off';
-    document.getElementById('ms-toggle')!.textContent = hidden ? '–' : '+';
-    setActionsVisible(hidden); // 显示模型 → 恢复两个动作按钮；收起 → 只留 +
-    localStorage.setItem(KEY_MODE, hidden ? '2d' : 'off');
-    if (hidden) ensureLib(() => mount(currentSkin ?? getSavedSkin()));
   });
 
   function getSavedSkin(): string {
@@ -137,86 +280,104 @@ const MODELS = [
 
   /* ---------- 初始化 ---------- */
   const w = widget();
-  const urlMode = new URLSearchParams(location.search).get('kanban');
-  const savedMode = urlMode ?? (localStorage.getItem(KEY_MODE) ?? '2d'); // 默认显示
-  currentSkin = getSavedSkin();
-
-  // 看板娘要拉 148KB 库 + 约 1.5MB 模型贴图，和首屏 LCP 抢带宽不划算。
-  // 等页面 load（所有关键资源就绪）再挂载：用户滚到左下角时画面已就绪，
-  // 观感没有差别，但首屏的带宽全部让给了 Hero 图和正文。
-  // 已经是 load 之后（脚本延迟执行）就直接跑，别白等。
-  function boot() {
-    ensureLib(() => mount(currentSkin!));
-  }
-  function startWhenIdle() {
-    if (document.readyState === 'complete') {
-      // 再让一帧，确保首屏绘制已经交给合成器
-      requestAnimationFrame(() => setTimeout(boot, 120));
-      return;
-    }
-    window.addEventListener('load', () => setTimeout(boot, 120), { once: true });
-  }
-
   if (w) {
-    if (savedMode === 'off') {
-      w.dataset.mode = 'off';
-      document.getElementById('ms-toggle')!.textContent = '+';
-      setActionsVisible(false);
-    } else {
-      startWhenIdle();
+    soundOn = localStorage.getItem(KEY_SOUND) === '1';
+    const btn = document.getElementById('kuro-sound');
+    if (btn) {
+      btn.textContent = soundOn ? '🔊' : '🔇';
+      btn.setAttribute('aria-pressed', String(soundOn));
+      btn.title = soundOn ? '关闭猫叫音效' : '开启猫叫音效';
+    }
+    const urlMode = new URLSearchParams(location.search).get('kanban');
+    const savedMode = urlMode ?? (localStorage.getItem(KEY_MODE) ?? '2d');
+    const savedKind = localStorage.getItem(KEY_KIND);
+    currentSkin = getSavedSkin();
+    w.dataset.pet = savedKind === 'kuro' ? 'kuro' : 'live2d';
+    applyModeState(savedMode === 'off' ? 'off' : '2d');
+    syncTabs();
+
+    // 等页面 load 再挂载：首屏带宽让给 Hero 图和正文。
+    if (savedMode !== 'off') {
+      const startWhenIdle = (boot: () => void) => {
+        if (document.readyState === 'complete') requestAnimationFrame(() => setTimeout(boot, 120));
+        else window.addEventListener('load', () => setTimeout(boot, 120), { once: true });
+      };
+      if (w.dataset.pet === 'kuro') startWhenIdle(() => void bootKuro());
+      else startWhenIdle(mountLive2D);
     }
   }
+
+  // 页面不可见时停当前活跃的引擎，回来再续上
+  document.addEventListener('visibilitychange', () => {
+    if (!widget()) return;
+    if (document.hidden) stopKuro();
+    else if (widget()!.dataset.pet === 'kuro' && widget()!.dataset.mode === '2d') void bootKuro();
+  });
 </script>
 
 <style>
-  .model-widget {
+  .pet-widget {
     position: fixed;
     left: 8px;
-    bottom: 36px; /* 给底部切换按钮留出高度 */
+    bottom: 36px;
     z-index: 90;
-    pointer-events: none; /* 容器不挡点击，只有子元素自己开 */
+    pointer-events: none;
   }
-  /* 显隐规则全部 :global：mount() 换装会动态重建 canvas（不带 scoped 属性），
-     scoped 版本对重建后的元素失效——曾导致隐藏按钮看起来"不生效" */
+  /* 显隐规则用 :global：mount() 换装会重建 canvas，不带 scoped 属性 */
   :global(.model-stage) {
     display: none;
     pointer-events: auto;
   }
-  :global(#live2d-container.is-visible) {
-    display: block;
-  }
-  /* 缩小模型在页面上的占比：transform 不影响 canvas 内部分辨率，只改显示大小。
-     :global 包裹：换装时 mount() 会动态重建 canvas（不带 astro scoped 属性），
-     scoped 选择器匹配不上重建后的元素，必须用全局选择器。 */
+  :global(#live2d-container.is-visible) { display: block; }
   :global(#live2d-container) {
     transform: scale(0.45);
     transform-origin: left bottom;
   }
-  .model-widget[data-mode='off'] :global(#live2d-container.is-visible) {
-    display: none !important; /* 压过 is-visible 的 ID 级 display:block */
+  .pet-widget[data-pet='live2d'][data-mode='2d'] :global(#live2d-container) { display: block; }
+  /* 切到打字猫或收起时，压过 #live2d-container.is-visible 的 ID 级 display:block */
+  .pet-widget[data-pet='kuro'] :global(#live2d-container.is-visible),
+  .pet-widget[data-mode='off'] :global(#live2d-container.is-visible) {
+    display: none !important;
   }
-  .model-widget[data-mode='2d'] :global(#live2d-container) {
+
+  .kuro-stage {
+    display: none;
+    width: 140px;
+    height: 150px;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .pet-widget[data-pet='kuro'][data-mode='2d'] .kuro-stage { display: block; }
+  .kuro-stage canvas {
     display: block;
+    width: 100%;
+    height: 100%;
   }
-  .model-switch {
+
+  .pet-controls {
     position: fixed;
     left: 10px;
     bottom: 8px;
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
     gap: 6px;
     pointer-events: auto;
-    /* 默认藏起来：透明 + 略微下沉，鼠标挪到模型/按钮区域才显形 */
+    /* 默认藏起来，鼠标挪到桌宠/按钮区域才显形；off 态常显留恢复入口 */
     opacity: 0;
     translate: 0 6px;
     transition: opacity 0.2s ease, translate 0.2s ease;
   }
-  /* 悬停模型舞台（含按钮下方热区）时显形；off 态画布没了，按钮常显 */
-  .model-widget:hover .model-switch,
-  .model-widget[data-mode='off'] .model-switch {
+  .pet-widget:hover .pet-controls,
+  .pet-widget[data-mode='off'] .pet-controls {
     opacity: 1;
     translate: 0 0;
   }
-  .ms-btn {
+  .pet-switch, .pet-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .pet-tab, .pet-btn {
     padding: 3px 10px;
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -224,22 +385,35 @@ const MODELS = [
     color: var(--text-soft);
     font-size: 0.75rem;
     cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
   }
-  .ms-btn:hover {
+  .pet-tab:hover, .pet-btn:hover {
     border-color: var(--brand);
     color: var(--text);
   }
-  .ms-btn.is-loading {
-    animation: ms-pulse 1s ease-in-out infinite;
+  .pet-tab[aria-pressed='true'] {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--text);
   }
+  /* 两种桌宠各自的动作按钮互不出现；收起时只留切换器和恢复按钮 */
+  .pet-widget[data-pet='live2d'] #kuro-sound,
+  .pet-widget[data-pet='kuro'] #ms-refresh,
+  .pet-widget[data-pet='kuro'] #ms-skin,
+  .pet-widget[data-mode='off'] #ms-refresh,
+  .pet-widget[data-mode='off'] #ms-skin,
+  .pet-widget[data-mode='off'] #kuro-sound {
+    display: none;
+  }
+  .pet-btn.is-loading { animation: ms-pulse 1s ease-in-out infinite; }
   @keyframes ms-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.45; }
   }
   @media (max-width: 640px) {
-    .model-widget {
-      display: none; /* 手机上收起，避免挡内容 */
-    }
+    .pet-widget { display: none; } /* 手机上收起，避免挡内容 */
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pet-controls, .pet-tab, .pet-btn { transition: none; }
   }
 </style>
