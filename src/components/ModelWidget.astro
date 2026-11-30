@@ -27,6 +27,7 @@ const MODELS = [
     <div class="pet-actions" role="group" aria-label="当前桌宠操作">
       <button class="pet-btn" id="ms-refresh" type="button" title="刷新看板娘">↻</button>
       <button class="pet-btn" id="ms-skin" type="button" title="换一个模型"><span id="ms-skin-label">换装</span></button>
+      <button class="pet-btn" id="kuro-skin" type="button" title="换一只猫"><span id="kuro-skin-label">换猫</span></button>
       <button class="pet-btn" id="kuro-sound" type="button" title="开启猫叫音效" aria-pressed="false">🔇</button>
       <button class="pet-btn" id="ms-toggle" type="button" title="显示/隐藏桌宠">–</button>
     </div>
@@ -37,6 +38,7 @@ const MODELS = [
   const KEY_MODE = 'kanban-mode';       // 2d / off（沿用旧 key，兼容已有访客的选择）
   const KEY_KIND = 'pet-kind';          // live2d / kuro
   const KEY_SKIN = 'kanban-skin';
+  const KEY_KURO_SKIN = 'kuro-skin';       // 打字猫当前皮肤 id
   const KEY_SOUND = 'kuro-sound';
   const MODELS = ['koharu', 'shizuku', 'miku', 'z16', 'haruto', 'tororo', 'izumi', 'tsumiki', 'nico', 'chitose'];
   const CDN = (m: string) => 'https://cdn.jsdelivr.net/npm/live2d-widget-model-' + m + '@1.0.5/assets/' + m + '.model.json';
@@ -102,6 +104,8 @@ const MODELS = [
   let kuro: import('../vendor/kurocat/engine/catEngine').KuroCatEngine | null = null;
   let kuroLoading = false;
   let soundOn = false;
+  let kuroSkinId = 'black';
+  let kuroCats: import('../vendor/kurocat/engine/catSkins').CatSkinConfig[] = [];
 
   let enginePromise: Promise<{
     KuroCatEngine: typeof import('../vendor/kurocat/engine/catEngine').KuroCatEngine;
@@ -141,14 +145,14 @@ const MODELS = [
     // 加载期间用户可能切走了或收起了，别白启动
     if (!mods || widget()?.dataset.pet !== 'kuro' || widget()?.dataset.mode !== '2d') return;
     const { KuroCatEngine, BUILTIN_WEB_CATS, setActiveLocale, catAudio } = mods;
+    kuroCats = BUILTIN_WEB_CATS;
     setActiveLocale('zh-CN');
     catAudio.setEnabled(soundOn);
     catAudio.setMuted(!soundOn);
     try {
       kuro = new KuroCatEngine(canvas, { embedded: true });
-      const black = BUILTIN_WEB_CATS.find((c) => c.id === 'black') ?? BUILTIN_WEB_CATS[0];
-      kuro.setCatAppearance('black', black);
-      kuro.setRenderScale(0.92);
+      applyKuroSkin();
+      kuro.setRenderScale(1.0);
       kuro.setEyeGazeMode('window');
       kuro.start();
     } catch {
@@ -174,20 +178,59 @@ const MODELS = [
       if (vk !== null) kuro?.onKeyUp(vk);
     });
 
+    // 眼睛跟着全页鼠标走；猫身上做摸头/点击，页面其它地方点击也反馈到猫爪。
     window.addEventListener('pointermove', (e) => {
       if (!kuro || !kuroActive()) return;
       const rect = kuroStage()!.getBoundingClientRect();
       const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
-      if (!inside) { kuro.onWindowCursor(-1, -1, false); return; }
-      const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
-      const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
-      kuro.onWindowCursor(relX, relY, relX > 0.22 && relX < 0.78 && relY > 0.05 && relY < 0.55);
+      if (inside) {
+        // 猫头/身体上半区算「摸猫」，命中检测交给引擎
+        const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+        const zone = kuro.hitTestCatZoneAtClientPoint(e.clientX, e.clientY);
+        const overCat = zone === 'head' || zone === 'nose' || zone === 'chin' || zone === 'body';
+        kuro.onWindowCursor(relX, relY, overCat);
+      } else {
+        kuro.onWindowCursor(-1, -1, false);
+      }
+      // 快速甩动鼠标触发「好奇眼」；按 CSS 像素/1440 归一化，跟官网一致
+      kuro.onPointerSpeedSample(e.clientX / 1440, e.clientY / 1440);
+      // 页面内鼠标位置也喂给引擎，身体会朝鼠标方向有反应
+      kuro.onGlobalMouseMove(e.clientX / Math.max(1, window.innerWidth), e.clientY / Math.max(1, window.innerHeight));
     }, { passive: true });
 
-    kuroStage()?.addEventListener('pointerdown', (e) => {
+    // 猫身上点击 = 摸头/戳尾巴；页面其它地方点击 = 猫爪敲一下
+    window.addEventListener('pointerdown', (e) => {
       if (!kuro || !kuroActive()) return;
-      kuro.onCatTapAtClientPoint(e.clientX, e.clientY);
+      const rect = kuroStage()!.getBoundingClientRect();
+      const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+      if (inside) kuro.onCatTapAtClientPoint(e.clientX, e.clientY);
+      else kuro.onMouseDown(e.button === 2 ? 'right' : 'left');
     });
+    window.addEventListener('pointerup', () => {
+      if (kuro && kuroActive()) kuro.onMouseUp('left');
+    });
+    kuroStage()?.addEventListener('pointerleave', () => {
+      kuro?.setTailPickerHover(null);
+    });
+  }
+
+  function applyKuroSkin() {
+    if (!kuro || !kuroCats.length) return;
+    const skin = kuroCats.find((c) => c.id === kuroSkinId) ?? kuroCats[0];
+    kuro.setCatAppearance(skin.id, skin);
+    const label = document.getElementById('kuro-skin-label');
+    if (label) label.textContent = skin.name;
+    const btn = document.getElementById('kuro-skin');
+    if (btn) btn.title = `换一只猫（当前：${skin.name}）`;
+    localStorage.setItem(KEY_KURO_SKIN, skin.id);
+  }
+
+  function cycleKuroSkin() {
+    if (!kuroCats.length) return;
+    const idx = kuroCats.findIndex((c) => c.id === kuroSkinId);
+    kuroSkinId = kuroCats[(idx + 1) % kuroCats.length].id;
+    applyKuroSkin();
   }
 
   /* ---------- 模式 / 桌宠切换 ---------- */
@@ -257,6 +300,10 @@ const MODELS = [
     if (w) setMode(w.dataset.mode === 'off' ? '2d' : 'off');
   });
   document.getElementById('kuro-sound')?.addEventListener('click', () => setSound(!soundOn));
+  document.getElementById('kuro-skin')?.addEventListener('click', () => {
+    if (!kuro) return;
+    cycleKuroSkin();
+  });
 
   function setLoading(on: boolean) {
     document.getElementById('ms-refresh')?.classList.toggle('is-loading', on);
@@ -291,6 +338,7 @@ const MODELS = [
     const urlMode = new URLSearchParams(location.search).get('kanban');
     const savedMode = urlMode ?? (localStorage.getItem(KEY_MODE) ?? '2d');
     const savedKind = localStorage.getItem(KEY_KIND);
+    kuroSkinId = localStorage.getItem(KEY_KURO_SKIN) || 'black';
     currentSkin = getSavedSkin();
     w.dataset.pet = savedKind === 'kuro' ? 'kuro' : 'live2d';
     applyModeState(savedMode === 'off' ? 'off' : '2d');
@@ -342,8 +390,8 @@ const MODELS = [
 
   .kuro-stage {
     display: none;
-    width: 140px;
-    height: 150px;
+    width: 200px;
+    height: 210px;
     pointer-events: auto;
     cursor: pointer;
   }
@@ -397,11 +445,13 @@ const MODELS = [
     color: var(--text);
   }
   /* 两种桌宠各自的动作按钮互不出现；收起时只留切换器和恢复按钮 */
+  .pet-widget[data-pet='live2d'] #kuro-skin,
   .pet-widget[data-pet='live2d'] #kuro-sound,
   .pet-widget[data-pet='kuro'] #ms-refresh,
   .pet-widget[data-pet='kuro'] #ms-skin,
   .pet-widget[data-mode='off'] #ms-refresh,
   .pet-widget[data-mode='off'] #ms-skin,
+  .pet-widget[data-mode='off'] #kuro-skin,
   .pet-widget[data-mode='off'] #kuro-sound {
     display: none;
   }
