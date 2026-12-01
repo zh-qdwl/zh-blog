@@ -1,7 +1,7 @@
-import idleUrl from './assets/dafeiyu/notail_idle.webp';
-import blinkUrl from './assets/dafeiyu/notail_blink.webp';
-import shyUrl from './assets/dafeiyu/notail_shy.webp';
-import happyUrl from './assets/dafeiyu/notail_happy2.webp';
+import idleUrl from './assets/dafeiyu/notail_idle.webp?url';
+import blinkUrl from './assets/dafeiyu/notail_blink.webp?url';
+import shyUrl from './assets/dafeiyu/notail_shy.webp?url';
+import happyUrl from './assets/dafeiyu/notail_happy2.webp?url';
 
 export interface DaFeiYuLayout {
   logicalW: number;

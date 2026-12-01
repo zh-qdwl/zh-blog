@@ -188,7 +188,7 @@ const MODELS = [
         const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
         const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
         const zone = kuro.hitTestCatZoneAtClientPoint(e.clientX, e.clientY);
-        const overCat = zone === 'head' || zone === 'nose' || zone === 'chin' || zone === 'body';
+        const overCat = zone !== null || kuroSkinId === 'dafeiyu';
         kuro.onWindowCursor(relX, relY, overCat);
       } else {
         kuro.onWindowCursor(-1, -1, false);
@@ -204,8 +204,12 @@ const MODELS = [
       if (!kuro || !kuroActive()) return;
       const rect = kuroStage()!.getBoundingClientRect();
       const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
-      if (inside) kuro.onCatTapAtClientPoint(e.clientX, e.clientY);
-      else kuro.onMouseDown(e.button === 2 ? 'right' : 'left');
+      if (inside) {
+        const zone = kuro.onCatTapAtClientPoint(e.clientX, e.clientY);
+        // 大肥鱼（鲸鱼娘）的命中检测在非 peek 状态返回 null，
+        // 点它身体时手动触发开心表情，保证「点了有反应」。
+        if (!zone && kuroSkinId === 'dafeiyu') kuro.triggerHappyDemo(2200);
+      } else kuro.onMouseDown(e.button === 2 ? 'right' : 'left');
     });
     window.addEventListener('pointerup', () => {
       if (kuro && kuroActive()) kuro.onMouseUp('left');
