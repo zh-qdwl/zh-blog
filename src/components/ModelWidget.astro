@@ -371,7 +371,9 @@ const MODELS = [
   .pet-widget {
     position: fixed;
     left: 8px;
-    bottom: 36px;
+    /* 两行控制按钮（切换器+操作）约 56px 高，画布底边要让开它们，
+       否则看板娘的裙摆会被下面那行按钮压住。 */
+    bottom: 66px;
     z-index: 90;
     pointer-events: none;
   }
