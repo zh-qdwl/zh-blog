@@ -1,0 +1,1644 @@
+<!--
+id: REQ-001
+title: 重新设计桌宠控制区：悬浮后在桌宠右侧展示 · 交互原型
+status: draft
+owner: UI 设计师
+涉及: [my-blog]
+负责人: zhanghao
+来源引用:
+  - docs/requirements/REQ-001-pet-controls-redesign.md（commit abc86c9）
+  - 现状实现：src/components/ModelWidget.astro（.pet-widget / .pet-controls）
+  - 视觉令牌：src/styles/tokens.css
+mock 声明: 全部数据与提交均为 mock，不接真后端，不发真请求；桌宠画布为内联 SVG 占位插画（尺寸按现网画布：看板娘 135×180 = 300×400×0.45，打字猫 200×210），不是真实 Live2D / KuroCat 引擎
+评审记录:
+  - （待 AI 产品经理确认）
+待定项:
+  - 控制区与桌宠的垂直对齐：推荐「底部对齐（面板底边与桌宠底边齐平）」，面板比桌宠高，底部对齐在矮视口不会溢出底边；变体「纵向居中」见控制台切换 — 待 AI 产品经理确认
+  - 收起后的恢复入口形态：推荐「左下角常驻胶囊：爪印 + 桌宠」；备选「圆形图标按钮」— 待 AI 产品经理确认
+  - 静置位置：推荐 bottom 16px（原 66px 是为下方两排按钮让位，改右侧后不再需要）；变体可切回 66px — 待架构师确认不与其它 fixed 元素冲突
+  - 加载失败兜底态：推荐「占位卡 + 重试」；本期是否落地由架构师方案定
+  - 换装 / 换猫按钮文案：推荐固定「换装」「换猫」+ 面板底部小字显示当前模型 / 猫名；备选沿用现状直接改按钮文字 — 待 AI 产品经理确认
+-->
+
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>REQ-001 原型 · 桌宠控制区右侧展开</title>
+    <style>
+      /* ===== 令牌：与 src/styles/tokens.css 对齐（只取本原型用到的） ===== */
+      :root {
+        --brand: #38bdf8;
+        --brand-strong: #0ea5e9;
+        --brand-ink: #0b1b2b;
+        --brand-soft: rgba(56, 189, 248, 0.16);
+        --link: #0369a1;
+
+        --bg: #ffffff;
+        --bg-soft: #f6f8fb;
+        --card: #ffffff;
+        --border: #e3e8ef;
+        --text: #1f2328;
+        --text-soft: #5b6b7f;
+        --code-bg: #f6f8fa;
+
+        --glass-bg: rgba(255, 255, 255, 0.62);
+        --glass-border: rgba(255, 255, 255, 0.7);
+        --blur: 14px;
+
+        --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+        --shadow-lift: 0 8px 24px rgba(15, 23, 42, 0.1);
+        --shadow-glass: 0 12px 40px rgba(15, 23, 42, 0.12);
+
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        --dur: 220ms;
+
+        --radius: 12px;
+        --radius-card: 16px;
+        --maxw-page: 1200px;
+        --maxw-prose: 720px;
+        --sidebar-w: 260px;
+        --toc-w: 240px;
+
+        --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+          'Hiragino Sans GB', 'Microsoft YaHei', Roboto, Helvetica, Arial, sans-serif;
+        --font-mono: 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;
+      }
+      :root[data-theme='dark'] {
+        --link: #38bdf8;
+        --brand-soft: rgba(56, 189, 248, 0.14);
+
+        --bg: #0b1220;
+        --bg-soft: #131c2e;
+        --card: #111a2b;
+        --border: #1f2a3d;
+        --text: #e2e8f0;
+        --text-soft: #93a1b5;
+        --code-bg: #131c2e;
+
+        --glass-bg: rgba(17, 26, 43, 0.58);
+        --glass-border: rgba(255, 255, 255, 0.08);
+
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+        --shadow-lift: 0 8px 24px rgba(0, 0, 0, 0.55);
+        --shadow-glass: 0 12px 40px rgba(0, 0, 0, 0.6);
+      }
+
+      /* ===== 基础 ===== */
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.7;
+        transition: background 0.2s ease, color 0.2s ease;
+      }
+      button {
+        font-family: inherit;
+      }
+      a {
+        color: var(--link);
+        text-decoration: none;
+      }
+      :focus-visible {
+        outline: 2px solid var(--link);
+        outline-offset: 2px;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 0.1em 0.35em;
+        border-radius: 5px;
+      }
+      .ico {
+        width: 15px;
+        height: 15px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* ===== 不可去除的水印 ===== */
+      .proto-watermark {
+        position: fixed;
+        top: 10px;
+        left: 50%;
+        translate: -50% 0;
+        z-index: 600;
+        margin: 0;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: var(--brand);
+        color: var(--brand-ink);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+        box-shadow: var(--shadow-lift);
+        pointer-events: none;
+        user-select: none;
+      }
+
+      /* ===== 样张页（mock 文章，仅用于看桌宠与正文的位置关系） ===== */
+      .mock-shell {
+        min-height: 100vh;
+      }
+      .mock-header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        border-bottom: 1px solid var(--border);
+        background: color-mix(in srgb, var(--bg) 82%, transparent);
+        backdrop-filter: saturate(180%) blur(12px);
+      }
+      .mock-nav {
+        max-width: var(--maxw-page);
+        margin: 0 auto;
+        padding: 0 156px 0 20px; /* 右侧给原型控制台的悬浮按钮让位（仅原型样张页） */
+        height: 60px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .mock-brand {
+        font-weight: 800;
+        font-size: 1.05rem;
+        letter-spacing: 0.18em;
+        white-space: nowrap;
+      }
+      .mock-links {
+        margin-left: auto;
+        display: flex;
+        gap: 2px;
+        font-size: 0.95rem;
+        color: var(--text-soft);
+      }
+      .mock-links span {
+        padding: 6px 12px;
+        border-radius: 8px;
+        white-space: nowrap;
+      }
+      .mock-links span.is-active {
+        background: var(--brand-soft);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .mock-main {
+        max-width: var(--maxw-page);
+        margin: 0 auto;
+        padding: 24px 20px 140px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--toc-w);
+        gap: 32px;
+        align-items: start;
+      }
+      .mock-article {
+        max-width: var(--maxw-prose);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow);
+        padding: 28px 32px;
+      }
+      .mock-crumb {
+        margin: 0 0 6px;
+        font-size: 0.85rem;
+        color: var(--link);
+      }
+      .mock-article h1 {
+        margin: 0 0 10px;
+        font-size: clamp(1.6rem, 3.5vw, 2.1rem);
+        line-height: 1.3;
+      }
+      .mock-meta {
+        margin: 0 0 24px;
+        font-size: 0.82rem;
+        color: var(--text-soft);
+      }
+      .mock-article h2 {
+        margin: 2em 0 0.6em;
+        font-size: 1.5rem;
+        padding-bottom: 0.3em;
+        border-bottom: 1px solid var(--border);
+      }
+      .mock-article p {
+        margin: 1em 0;
+        font-size: 1.02rem;
+      }
+      .mock-note {
+        padding: 10px 14px;
+        border-left: 3px solid var(--brand);
+        border-radius: 0 8px 8px 0;
+        background: var(--bg-soft);
+        color: var(--text-soft);
+        font-size: 0.92rem;
+      }
+      .mock-toc {
+        position: sticky;
+        top: 76px;
+        padding: 18px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-card);
+        font-size: 0.88rem;
+        color: var(--text-soft);
+      }
+      .mock-toc strong {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 0.8rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .mock-toc ol {
+        margin: 0;
+        padding-left: 18px;
+        line-height: 2;
+      }
+
+      /* ===== 桌宠 dock（本原型主角） =====
+         约定：hover / focus-within / 控制台 .is-force-open 时右侧面板展开；
+         面板是 dock 的子元素，绝对定位到桌宠右侧，不影响桌宠本体的盒模型。 */
+      .pet-dock {
+        position: fixed;
+        left: 8px;
+        bottom: var(--dock-bottom, 16px);
+        z-index: 90;
+        pointer-events: none;
+        font-family: var(--font-sans);
+      }
+      .pet-stage-wrap,
+      .pet-restore {
+        pointer-events: auto;
+      }
+      .pet-stage-wrap {
+        position: relative;
+        transition: width var(--dur) var(--ease), height var(--dur) var(--ease);
+      }
+      .pet-dock[data-pet='live2d'] .pet-stage-wrap {
+        width: 135px;
+        height: 180px;
+      }
+      .pet-dock[data-pet='kuro'] .pet-stage-wrap {
+        width: 200px;
+        height: 210px;
+      }
+      .pet-stage {
+        position: absolute;
+        inset: 0;
+        display: none;
+      }
+      .pet-dock[data-pet='live2d'] .pet-stage--live2d {
+        display: block;
+      }
+      .pet-dock[data-pet='kuro'] .pet-stage--kuro {
+        display: block;
+      }
+      .pet-stage svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      /* mock 占位插画色（仅原型，不进入产品令牌） */
+      .mock-art {
+        --art-ink: #2f3440;
+        --art-ink2: #262b36;
+        --art-skin: #ffe6d5;
+        --art-blush: #ff9db0;
+        --art-shadow: rgba(15, 23, 42, 0.14);
+      }
+      :root[data-theme='dark'] .mock-art {
+        --art-shadow: rgba(0, 0, 0, 0.45);
+      }
+
+      /* 加载中 / 加载失败（兜底态） */
+      .pet-dock[data-state='loading'] .pet-stage,
+      .pet-dock[data-state='error'] .pet-stage {
+        visibility: hidden;
+      }
+      .pet-loading,
+      .pet-error {
+        display: none;
+        position: absolute;
+        inset: 0;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-align: center;
+        border-radius: var(--radius-card);
+        font-size: 0.78rem;
+        line-height: 1.4;
+      }
+      .pet-loading {
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        color: var(--text-soft);
+      }
+      .pet-error {
+        background: var(--card);
+        border: 1px dashed var(--border);
+        box-shadow: var(--shadow);
+        color: var(--text-soft);
+        padding: 8px;
+      }
+      .pet-error p {
+        margin: 0;
+      }
+      .pet-dock[data-state='loading'] .pet-loading {
+        display: flex;
+      }
+      .pet-dock[data-state='error'] .pet-error {
+        display: flex;
+      }
+      .pet-loading-dots {
+        display: inline-flex;
+        gap: 5px;
+      }
+      .pet-loading-dots i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--brand);
+        animation: pet-dot 1s ease-in-out infinite;
+      }
+      .pet-loading-dots i:nth-child(2) {
+        animation-delay: 0.15s;
+      }
+      .pet-loading-dots i:nth-child(3) {
+        animation-delay: 0.3s;
+      }
+      @keyframes pet-dot {
+        0%,
+        100% {
+          opacity: 0.25;
+          translate: 0 0;
+        }
+        50% {
+          opacity: 1;
+          translate: 0 -3px;
+        }
+      }
+      .pet-retry {
+        height: 26px;
+        padding: 0 12px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 0.76rem;
+        cursor: pointer;
+        transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+      }
+      .pet-retry:hover {
+        border-color: var(--brand);
+        background: var(--bg-soft);
+      }
+
+      /* 右侧控制面板 */
+      .pet-panel {
+        position: absolute;
+        left: calc(100% + 10px);
+        top: auto;
+        bottom: 0;
+        width: 142px;
+        padding: 8px;
+        border-radius: var(--radius-card);
+        background: var(--card);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow-lift);
+        opacity: 0;
+        translate: -6px 0;
+        pointer-events: none;
+        transition: opacity var(--dur) var(--ease), translate var(--dur) var(--ease);
+      }
+      /* 桌宠与控制面板之间 10px 空隙的透明桥：鼠标穿过去 hover 不断 */
+      .pet-panel::before {
+        content: '';
+        position: absolute;
+        right: 100%;
+        top: 0;
+        bottom: 0;
+        width: 12px;
+      }
+      .pet-dock:is(:hover, :focus-within, .is-force-open) .pet-panel {
+        opacity: 1;
+        translate: 0 0;
+        pointer-events: auto;
+      }
+      /* 变体：与桌宠纵向居中（面板比桌宠高，矮视口下会贴到/超出视口底边，故不作为推荐） */
+      .pet-dock[data-align='center'] .pet-panel {
+        top: 50%;
+        bottom: auto;
+        translate: -6px -50%;
+      }
+      .pet-dock[data-align='center']:is(:hover, :focus-within, .is-force-open) .pet-panel {
+        translate: 0 -50%;
+      }
+      .pet-panel-title {
+        margin: 2px 8px 6px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: var(--text-soft);
+      }
+      .pet-group,
+      .pet-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .pet-sep {
+        height: 1px;
+        margin: 6px 4px;
+        background: var(--border);
+      }
+      .pet-tab,
+      .pet-btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        height: 32px;
+        padding: 0 10px;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text-soft);
+        font-size: 0.82rem;
+        font-weight: 500;
+        line-height: 1;
+        text-align: left;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background var(--dur) var(--ease), color var(--dur) var(--ease),
+          border-color var(--dur) var(--ease);
+      }
+      .pet-tab:hover,
+      .pet-btn:hover {
+        background: var(--bg-soft);
+        color: var(--text);
+      }
+      .pet-tab[aria-pressed='true'],
+      .pet-btn[aria-pressed='true'] {
+        background: var(--brand-soft);
+        border-color: var(--brand);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .pet-tab[aria-pressed='true'] .ico,
+      .pet-btn[aria-pressed='true'] .ico {
+        color: var(--link);
+      }
+      .pet-btn[aria-pressed='false'] .ico-sound-on,
+      .pet-btn[aria-pressed='true'] .ico-sound-off {
+        display: none;
+      }
+      .pet-dock[data-pet='live2d'] [data-only='kuro'],
+      .pet-dock[data-pet='kuro'] [data-only='live2d'] {
+        display: none;
+      }
+      .pet-btn.is-loading {
+        animation: pet-pulse 1s ease-in-out infinite;
+      }
+      @keyframes pet-pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.45;
+        }
+      }
+      .pet-current {
+        margin: 6px 8px 2px;
+        font-size: 0.7rem;
+        line-height: 1.4;
+        color: var(--text-soft);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* 键盘焦点演示（控制台「键盘焦点」状态）：模拟 :focus-visible 的焦点环 */
+      .pet-dock.is-focus-demo .pet-panel button:focus {
+        outline: 2px solid var(--link);
+        outline-offset: 2px;
+      }
+
+      /* 收起态：桌宠与右侧面板一起隐藏，只留恢复入口（不依赖 hover） */
+      .pet-dock[data-mode='off'] .pet-stage-wrap,
+      .pet-dock[data-mode='off'] .pet-panel {
+        display: none;
+      }
+      .pet-restore {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--card);
+        color: var(--text-soft);
+        font-size: 0.82rem;
+        font-weight: 500;
+        white-space: nowrap;
+        box-shadow: var(--shadow);
+        cursor: pointer;
+        transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease),
+          background var(--dur) var(--ease);
+      }
+      .pet-restore:hover {
+        border-color: var(--brand);
+        background: var(--bg-soft);
+        color: var(--text);
+      }
+      .pet-dock[data-mode='off'] .pet-restore {
+        display: inline-flex;
+      }
+      .pet-dock[data-restore='circle'] .pet-restore {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: 50%;
+      }
+      .pet-dock[data-restore='circle'] .pet-restore span {
+        display: none;
+      }
+
+      /* 窄屏：与现网一致，手机端不展示桌宠与控制区 */
+      @media (max-width: 640px) {
+        .pet-dock {
+          display: none;
+        }
+        .mock-links,
+        .mock-toc {
+          display: none;
+        }
+        .mock-main {
+          grid-template-columns: minmax(0, 1fr);
+          padding: 20px 16px 120px;
+        }
+        .mock-article {
+          padding: 20px 16px;
+        }
+        .proto-console {
+          top: 46px;
+        }
+        .mock-nav {
+          padding: 0 16px;
+        }
+      }
+
+      /* 控制台的 375px 窄屏预览模式 */
+      body.phone-preview {
+        background: var(--bg-soft);
+      }
+      .phone-preview .mock-shell {
+        width: 375px;
+        height: 740px;
+        min-height: 0;
+        margin: 52px auto 24px;
+        overflow: auto;
+        border: 1px solid var(--border);
+        border-radius: 28px;
+        background: var(--bg);
+        box-shadow: var(--shadow-lift);
+        position: relative;
+      }
+      .phone-preview .mock-nav {
+        padding: 0 16px;
+      }
+      .phone-preview .mock-links,
+      .phone-preview .mock-toc {
+        display: none;
+      }
+      .phone-preview .mock-main {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px 12px 60px;
+      }
+      .phone-preview .mock-article {
+        padding: 20px 16px;
+      }
+      .phone-preview .pet-dock {
+        display: none !important;
+      }
+
+      /* ===== 原型控制台 ===== */
+      .proto-console {
+        position: fixed;
+        top: 14px;
+        right: 14px;
+        z-index: 400;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        font-size: 0.82rem;
+      }
+      .console-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 12px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--card);
+        color: var(--text);
+        font-size: 0.8rem;
+        font-weight: 600;
+        box-shadow: var(--shadow);
+        cursor: pointer;
+      }
+      .console-toggle:hover {
+        border-color: var(--brand);
+      }
+      .console-panel {
+        display: none;
+        width: 348px;
+        max-width: calc(100vw - 28px);
+        max-height: calc(100vh - 70px);
+        overflow-y: auto;
+        padding: 14px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-card);
+        background: var(--card);
+        color: var(--text);
+        box-shadow: var(--shadow-lift);
+        line-height: 1.55;
+      }
+      .proto-console.is-open .console-panel {
+        display: block;
+      }
+      .c-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .c-title {
+        margin: 0;
+        font-size: 0.95rem;
+        font-weight: 700;
+      }
+      .c-sub {
+        margin: 2px 0 0;
+        font-size: 0.72rem;
+        color: var(--text-soft);
+      }
+      .c-close {
+        width: 26px;
+        height: 26px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text-soft);
+        font-size: 0.9rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .c-close:hover {
+        color: var(--text);
+        border-color: var(--brand);
+      }
+      .c-sec {
+        padding: 10px 0;
+        border-top: 1px solid var(--border);
+      }
+      .c-h {
+        margin: 0 0 8px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-soft);
+      }
+      .c-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .c-btn {
+        height: 26px;
+        padding: 0 10px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--bg-soft);
+        color: var(--text);
+        font-size: 0.74rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+      }
+      .c-btn:hover {
+        border-color: var(--brand);
+      }
+      .c-btn[aria-pressed='true'] {
+        background: var(--brand-soft);
+        border-color: var(--brand);
+        color: var(--link);
+        font-weight: 600;
+      }
+      .c-note {
+        margin: 8px 0 0;
+        font-size: 0.72rem;
+        color: var(--text-soft);
+      }
+      .c-state {
+        margin: 8px 0 0;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: var(--bg-soft);
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        color: var(--text-soft);
+        word-break: break-all;
+      }
+      .acc-list {
+        margin: 0;
+        padding-left: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .acc-list li {
+        font-size: 0.75rem;
+        color: var(--text-soft);
+      }
+      .acc-list li strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .acc-list .acc-act {
+        display: inline-block;
+        margin-left: 4px;
+        height: 22px;
+        padding: 0 8px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--bg-soft);
+        color: var(--link);
+        font-size: 0.7rem;
+        cursor: pointer;
+      }
+      .acc-list .acc-act:hover {
+        border-color: var(--brand);
+      }
+      .variant {
+        margin-bottom: 8px;
+      }
+      .variant:last-child {
+        margin-bottom: 0;
+      }
+      .variant-label {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 0.74rem;
+        color: var(--text);
+      }
+      .console-log {
+        margin: 0;
+        padding: 8px;
+        max-height: 110px;
+        overflow-y: auto;
+        border-radius: 8px;
+        background: var(--bg-soft);
+        color: var(--text-soft);
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 图标符号（内联，离线可用） -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none" aria-hidden="true">
+      <symbol id="i-flower" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
+      </symbol>
+      <symbol id="i-cat" viewBox="0 0 24 24">
+        <path d="M4 9l3-4 4 2h2l4-2 3 4v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" />
+        <circle cx="9" cy="12" r="1" />
+        <circle cx="15" cy="12" r="1" />
+        <path d="M10 15h4" />
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M20 12a8 8 0 1 1-2.3-5.7" />
+        <path d="M20 4v4h-4" />
+      </symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24">
+        <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+        <path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z" />
+      </symbol>
+      <symbol id="i-paw" viewBox="0 0 24 24">
+        <circle cx="6" cy="10" r="1.8" />
+        <circle cx="10.5" cy="6.5" r="1.8" />
+        <circle cx="15.5" cy="6.5" r="1.8" />
+        <circle cx="20" cy="10" r="1.8" />
+        <path d="M8 16c0-2.5 2-4 4-4s4 1.5 4 4c0 2-1.5 3.5-4 3.5S8 18 8 16z" />
+      </symbol>
+      <symbol id="i-volume-on" viewBox="0 0 24 24">
+        <path d="M4 9v6h4l5 4V5L8 9z" />
+        <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+      </symbol>
+      <symbol id="i-volume-off" viewBox="0 0 24 24">
+        <path d="M4 9v6h4l5 4V5L8 9z" />
+        <path d="M17 9l4 6M21 9l-4 6" />
+      </symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+      </symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24">
+        <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+        <circle cx="16" cy="6" r="2" />
+        <circle cx="10" cy="12" r="2" />
+        <circle cx="18" cy="18" r="2" />
+      </symbol>
+    </svg>
+
+    <p class="proto-watermark" role="note">原型 · MOCK 数据 · 非线上</p>
+
+    <!-- ===== mock 样张页 ===== -->
+    <div class="mock-shell" id="mock-shell">
+      <header class="mock-header">
+        <div class="mock-nav">
+          <span class="mock-brand">HOWARD</span>
+          <div class="mock-links" aria-hidden="true">
+            <span>首页</span>
+            <span class="is-active">文章</span>
+            <span>关于</span>
+          </div>
+        </div>
+      </header>
+      <main class="mock-main">
+        <article class="mock-article">
+          <p class="mock-crumb">文章 / 交互设计</p>
+          <h1>桌宠控制区重设计：悬浮后在桌宠右侧展开</h1>
+          <p class="mock-meta">2026-12-16 · 约 4 分钟 · 原型样张文章（MOCK 文本）</p>
+          <p class="mock-note">
+            这是原型里的样张正文，只用来观察左下角桌宠 / 控制区与正文的遮挡关系，不是真实文章。
+            真实站点里这里会是文章页的排版：正文卡片、右侧目录、底部评论区。
+          </p>
+          <p>
+            把鼠标移到左下角桌宠身上，操作会出现在桌宠的右手边；鼠标移开，角落就恢复干净。
+            不碰它的时候，左下角只留一只蹲着的桌宠，没有两排按钮横铺在正文上。
+          </p>
+          <h2>为什么改到右侧</h2>
+          <p>
+            原来的两排胶囊按钮横铺在桌宠正下方，和桌宠本体拼成一大块，压住左下角的正文；
+            视线和鼠标都要从桌宠往下再挪一段才够得着操作。
+          </p>
+          <p>
+            改到右侧之后，操作紧贴桌宠、竖向收成一列：上面选看板娘还是打字猫，下面是对当前这只的操作，
+            最下面是收起。鼠标不用往下跑，正文被盖住的面积也更小。
+          </p>
+          <h2>交互约定</h2>
+          <p>
+            控制区只在鼠标悬浮到桌宠上、或键盘焦点进入控制区时出现；鼠标移出桌宠与控制区后自动隐藏。
+            桌宠本体位置固定，控制区展开不会把它挤动。
+          </p>
+          <p>
+            收起后桌宠与右侧控制区一起隐藏，左下角留一个常驻的恢复入口，点一下就能把桌宠叫回来。
+            访客上次选的是看板娘还是打字猫、哪套皮肤、音效开没开、有没有收起，刷新后都还记得。
+          </p>
+          <h2>边界</h2>
+          <p>
+            本次不改桌宠本体的外观与动作，不新增桌宠种类、模型或音效，也不动手机端（窄屏本来就不展示桌宠）。
+          </p>
+          <p>
+            下面这段只是凑页面长度的占位文字：窗外的天色慢慢暗下来，屏幕右下角的光标还停在那一段没读完的段落上；
+            读者把鼠标挪开，左下角的角落安静下来，只剩桌宠蹲在那里，不挡字，也不抢戏。
+          </p>
+          <p>
+            再往下滚动一点，文章页的目录会停在右侧；桌宠与目录分居两个角落，互不打扰。
+            控制区展开时只临时盖住一小块正文，鼠标移开立刻恢复。
+          </p>
+          <p>
+            占位段落继续：如果把窗口缩窄到 640px 以下，桌宠与控制区会和现网一样整体隐藏，
+            手机读者看到的只有干净的正文。回到桌面宽度，桌宠重新出现在左下角。
+          </p>
+        </article>
+        <aside class="mock-toc" aria-hidden="true">
+          <strong>目录</strong>
+          <ol>
+            <li>为什么改到右侧</li>
+            <li>交互约定</li>
+            <li>边界</li>
+          </ol>
+        </aside>
+      </main>
+    </div>
+
+    <!-- ===== 桌宠 dock（原型主体） ===== -->
+    <div
+      class="pet-dock"
+      id="pet-dock"
+      data-pet="live2d"
+      data-mode="2d"
+      data-state="ready"
+      data-align="bottom"
+      data-restore="pill"
+      style="--dock-bottom: 16px"
+    >
+      <div class="pet-stage-wrap">
+        <!-- 看板娘占位插画：135×180（现网 300×400 画布 × 0.45） -->
+        <div class="pet-stage pet-stage--live2d" aria-hidden="true">
+          <svg class="mock-art" viewBox="0 0 135 180" role="img">
+            <ellipse cx="67" cy="170" rx="42" ry="8" fill="var(--art-shadow)" />
+            <ellipse cx="22" cy="100" rx="11" ry="32" fill="var(--art-ink)" />
+            <ellipse cx="113" cy="100" rx="11" ry="32" fill="var(--art-ink)" />
+            <path
+              d="M27 84c0-36 16-60 40.5-60S108 48 108 84c0 26-8 44-20 54H47c-12-10-20-28-20-54z"
+              fill="var(--art-ink)"
+            />
+            <path d="M45 138c1-16 10-25 22.5-25S89 122 90 138l4 26H41z" fill="var(--brand)" />
+            <path d="M51 118l6 10M84 118l-6 10" stroke="var(--brand-ink)" stroke-width="3" stroke-linecap="round" />
+            <path d="M55 130c4 4 21 4 25 0" stroke="#ffffff" stroke-width="3" stroke-linecap="round" fill="none" />
+            <ellipse cx="67.5" cy="84" rx="30" ry="33" fill="var(--art-skin)" />
+            <path
+              d="M36 76c2-24 14-38 31.5-38S97 52 99 76c-8-8-14-12-20-13-3 6-8 9-11.5 9S60 69 57 63c-6 1-12 5-21 13z"
+              fill="var(--art-ink)"
+            />
+            <ellipse cx="55" cy="90" rx="4.2" ry="5.6" fill="var(--art-ink2)" />
+            <ellipse cx="80" cy="90" rx="4.2" ry="5.6" fill="var(--art-ink2)" />
+            <circle cx="56.5" cy="88" r="1.5" fill="#ffffff" />
+            <circle cx="81.5" cy="88" r="1.5" fill="#ffffff" />
+            <ellipse cx="47" cy="98" rx="5" ry="2.6" fill="var(--art-blush)" opacity="0.55" />
+            <ellipse cx="88" cy="98" rx="5" ry="2.6" fill="var(--art-blush)" opacity="0.55" />
+            <path d="M63 102c2 2.6 7 2.6 9 0" stroke="var(--art-ink2)" stroke-width="1.8" stroke-linecap="round" fill="none" />
+          </svg>
+        </div>
+        <!-- 打字猫占位插画：200×210 -->
+        <div class="pet-stage pet-stage--kuro" aria-hidden="true">
+          <svg class="mock-art" viewBox="0 0 200 210" role="img">
+            <ellipse cx="100" cy="198" rx="62" ry="9" fill="var(--art-shadow)" />
+            <path
+              d="M152 190c18-8 26-30 20-52"
+              stroke="var(--art-ink2)"
+              stroke-width="14"
+              stroke-linecap="round"
+              fill="none"
+            />
+            <path d="M58 196c-6-40 4-78 42-78s48 38 42 78z" fill="var(--art-ink2)" />
+            <path d="M62 96l-8-38 32 18z" fill="var(--art-ink2)" />
+            <path d="M138 96l8-38-32 18z" fill="var(--art-ink2)" />
+            <path d="M64 88l-4-20 17 10z" fill="var(--art-blush)" opacity="0.7" />
+            <path d="M136 88l4-20-17 10z" fill="var(--art-blush)" opacity="0.7" />
+            <circle cx="100" cy="98" r="42" fill="var(--art-ink2)" />
+            <ellipse cx="84" cy="94" rx="10" ry="12" fill="#ffffff" />
+            <ellipse cx="116" cy="94" rx="10" ry="12" fill="#ffffff" />
+            <circle cx="85" cy="95" r="5" fill="var(--art-ink)" />
+            <circle cx="115" cy="95" r="5" fill="var(--art-ink)" />
+            <circle cx="86.5" cy="93" r="1.6" fill="#ffffff" />
+            <circle cx="116.5" cy="93" r="1.6" fill="#ffffff" />
+            <path d="M97 106l3 3 3-3z" fill="var(--art-blush)" />
+            <path d="M100 110c0 3-4 5-7 3M100 110c0 3 4 5 7 3" stroke="var(--art-skin)" stroke-width="1.8" stroke-linecap="round" fill="none" />
+            <path d="M60 104l-18-3M61 110l-18 3M140 104l18-3M139 110l18 3" stroke="var(--art-skin)" stroke-width="1.6" stroke-linecap="round" opacity="0.55" />
+          </svg>
+        </div>
+
+        <div class="pet-loading" role="status" aria-live="polite">
+          <span class="pet-loading-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>加载中…</span>
+        </div>
+        <div class="pet-error" role="alert">
+          <p>桌宠没加载出来</p>
+          <button class="pet-retry" id="pet-retry" type="button">重试</button>
+        </div>
+      </div>
+
+      <div class="pet-panel" id="pet-panel" role="group" aria-label="桌宠控制">
+        <p class="pet-panel-title">桌宠</p>
+        <div class="pet-group" role="group" aria-label="选择桌宠">
+          <button class="pet-tab" id="pet-live2d" type="button" aria-pressed="true">
+            <svg class="ico" aria-hidden="true"><use href="#i-flower"></use></svg>
+            <span>看板娘</span>
+          </button>
+          <button class="pet-tab" id="pet-kuro" type="button" aria-pressed="false">
+            <svg class="ico" aria-hidden="true"><use href="#i-cat"></use></svg>
+            <span>打字猫</span>
+          </button>
+        </div>
+        <div class="pet-sep" role="separator"></div>
+        <div class="pet-actions" role="group" aria-label="当前桌宠操作">
+          <button class="pet-btn" id="ms-refresh" type="button" data-only="live2d" title="刷新看板娘">
+            <svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg>
+            <span>刷新</span>
+          </button>
+          <button class="pet-btn" id="ms-skin" type="button" data-only="live2d" title="换装">
+            <svg class="ico" aria-hidden="true"><use href="#i-sparkle"></use></svg>
+            <span id="ms-skin-label">换装</span>
+          </button>
+          <button class="pet-btn" id="kuro-skin" type="button" data-only="kuro" title="换一只猫">
+            <svg class="ico" aria-hidden="true"><use href="#i-paw"></use></svg>
+            <span id="kuro-skin-label">换猫</span>
+          </button>
+          <button class="pet-btn" id="kuro-sound" type="button" data-only="kuro" aria-pressed="false" title="开启猫叫音效">
+            <svg class="ico ico-sound-off" aria-hidden="true"><use href="#i-volume-off"></use></svg>
+            <svg class="ico ico-sound-on" aria-hidden="true"><use href="#i-volume-on"></use></svg>
+            <span>音效</span>
+          </button>
+        </div>
+        <div class="pet-sep" role="separator"></div>
+        <button class="pet-btn" id="ms-toggle" type="button" title="收起桌宠">
+          <svg class="ico" aria-hidden="true"><use href="#i-minus"></use></svg>
+          <span>收起</span>
+        </button>
+        <p class="pet-current" id="pet-current">看板娘 · koharu</p>
+      </div>
+
+      <button class="pet-restore" id="pet-restore" type="button" aria-label="叫回桌宠" title="叫回桌宠">
+        <svg class="ico" aria-hidden="true"><use href="#i-paw"></use></svg>
+        <span>桌宠</span>
+      </button>
+    </div>
+
+    <!-- ===== 原型控制台 ===== -->
+    <div class="proto-console" id="proto-console">
+      <button
+        class="console-toggle"
+        id="console-toggle"
+        type="button"
+        aria-expanded="true"
+        aria-controls="console-panel"
+      >
+        <svg class="ico" aria-hidden="true"><use href="#i-sliders"></use></svg>
+        <span>原型控制台</span>
+      </button>
+      <div class="console-panel" id="console-panel">
+        <div class="c-head">
+          <div>
+            <p class="c-title">原型控制台</p>
+            <p class="c-sub">REQ-001 · 桌宠控制区重设计 · MOCK</p>
+          </div>
+          <button class="c-close" id="console-close" type="button" aria-label="收起控制台">×</button>
+        </div>
+
+        <section class="c-sec">
+          <h3 class="c-h">状态预演</h3>
+          <div class="c-row" id="state-buttons"></div>
+          <p class="c-state" id="console-state"></p>
+          <p class="c-note">
+            也可以直接把鼠标移到左下角桌宠上试真实悬浮；点「静置」退出强制展开。
+            桌宠占位尺寸：看板娘 135×180（300×400×0.45），打字猫 200×210。
+            本组件没有数据列表：三态对应 加载中 / 加载失败 / 收起（空态）。
+          </p>
+        </section>
+
+        <section class="c-sec">
+          <h3 class="c-h">主题</h3>
+          <div class="c-row" id="theme-buttons">
+            <button class="c-btn" type="button" data-theme-set="light">亮色</button>
+            <button class="c-btn" type="button" data-theme-set="dark">暗色</button>
+          </div>
+          <p class="c-note">配色全部取自 <code>src/styles/tokens.css</code> 现有令牌，不新增令牌。</p>
+        </section>
+
+        <section class="c-sec">
+          <h3 class="c-h">验收映射（10 条）</h3>
+          <ol class="acc-list" id="acc-list"></ol>
+        </section>
+
+        <section class="c-sec">
+          <h3 class="c-h">待定项与变体切换</h3>
+          <div class="variant" data-variant="align">
+            <span class="variant-label">面板与桌宠的垂直对齐（待定，推荐底部对齐）</span>
+            <div class="c-row">
+              <button class="c-btn" type="button" data-set="align" data-val="bottom">底部对齐（推荐）</button>
+              <button class="c-btn" type="button" data-set="align" data-val="center">纵向居中</button>
+            </div>
+          </div>
+          <div class="variant" data-variant="restore">
+            <span class="variant-label">收起后的恢复入口（待定，推荐胶囊）</span>
+            <div class="c-row">
+              <button class="c-btn" type="button" data-set="restore" data-val="pill">胶囊「桌宠」（推荐）</button>
+              <button class="c-btn" type="button" data-set="restore" data-val="circle">圆形图标</button>
+            </div>
+          </div>
+          <div class="variant" data-variant="bottom">
+            <span class="variant-label">静置位置离底边距离（待定，推荐 16px）</span>
+            <div class="c-row">
+              <button class="c-btn" type="button" data-set="bottom" data-val="16">16px（推荐）</button>
+              <button class="c-btn" type="button" data-set="bottom" data-val="66">66px（原位置）</button>
+            </div>
+          </div>
+          <div class="variant" data-variant="labelMode">
+            <span class="variant-label">换装 / 换猫按钮文案（待定，推荐固定文案 + 小字）</span>
+            <div class="c-row">
+              <button class="c-btn" type="button" data-set="labelMode" data-val="fixed">固定「换装」「换猫」（推荐）</button>
+              <button class="c-btn" type="button" data-set="labelMode" data-val="follow">沿用现状随皮肤变</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="c-sec">
+          <h3 class="c-h">模拟日志（mock）</h3>
+          <pre class="console-log" id="console-log"></pre>
+          <div class="c-row" style="margin-top: 8px">
+            <button class="c-btn" type="button" id="reset-btn">清空 mock 记忆并重置</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        /* ---------- mock 数据（仅原型，不接真实引擎 / 后端） ---------- */
+        const LS_KEY = 'proto-req001-state';
+        const MODELS = ['koharu', 'shizuku', 'miku', 'z16', 'haruto', 'tororo', 'izumi', 'tsumiki', 'nico', 'chitose'];
+        const CATS = ['小黑猫', '布偶猫', '大橘猫', '三花猫', '奶牛猫', '暹罗猫', '大肥鱼'];
+        const DEFAULTS = {
+          pet: 'live2d',
+          model: 'koharu',
+          cat: '小黑猫',
+          sound: false,
+          mode: '2d',
+          align: 'bottom',
+          restore: 'pill',
+          bottom: 16,
+          labelMode: 'fixed',
+          theme: 'light',
+        };
+
+        const $ = (sel) => document.querySelector(sel);
+        const dock = $('#pet-dock');
+        const panel = $('#pet-panel');
+        const btnLive2d = $('#pet-live2d');
+        const btnKuro = $('#pet-kuro');
+        const btnRefresh = $('#ms-refresh');
+        const btnSkin = $('#ms-skin');
+        const btnKuroSkin = $('#kuro-skin');
+        const btnSound = $('#kuro-sound');
+        const btnToggle = $('#ms-toggle');
+        const btnRestore = $('#pet-restore');
+        const btnRetry = $('#pet-retry');
+        const skinLabel = $('#ms-skin-label');
+        const kuroLabel = $('#kuro-skin-label');
+        const petCurrent = $('#pet-current');
+        const logEl = $('#console-log');
+        const stateEl = $('#console-state');
+        const consoleEl = $('#proto-console');
+        const consoleToggle = $('#console-toggle');
+
+        let state = loadState();
+        let lastPreview = 'idle';
+        let logs = [];
+
+        function loadState() {
+          try {
+            const raw = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+            const s = Object.assign({}, DEFAULTS, raw);
+            if (!['live2d', 'kuro'].includes(s.pet)) s.pet = DEFAULTS.pet;
+            if (!['2d', 'off'].includes(s.mode)) s.mode = DEFAULTS.mode;
+            if (!MODELS.includes(s.model)) s.model = DEFAULTS.model;
+            if (!CATS.includes(s.cat)) s.cat = DEFAULTS.cat;
+            if (!['center', 'bottom'].includes(s.align)) s.align = DEFAULTS.align;
+            if (!['pill', 'circle'].includes(s.restore)) s.restore = DEFAULTS.restore;
+            if (![16, 66].includes(s.bottom)) s.bottom = DEFAULTS.bottom;
+            if (!['fixed', 'follow'].includes(s.labelMode)) s.labelMode = DEFAULTS.labelMode;
+            if (!['light', 'dark'].includes(s.theme)) s.theme = DEFAULTS.theme;
+            s.sound = !!s.sound;
+            return s;
+          } catch (e) {
+            return Object.assign({}, DEFAULTS);
+          }
+        }
+
+        function saveState() {
+          try {
+            localStorage.setItem(LS_KEY, JSON.stringify(state));
+          } catch (e) {
+            /* mock 记忆失败不影响原型 */
+          }
+        }
+
+        function log(msg) {
+          const t = new Date();
+          const hh = String(t.getHours()).padStart(2, '0');
+          const mm = String(t.getMinutes()).padStart(2, '0');
+          const ss = String(t.getSeconds()).padStart(2, '0');
+          logs.unshift(`[${hh}:${mm}:${ss}] ${msg}`);
+          logs = logs.slice(0, 8);
+          logEl.textContent = logs.join('\n');
+        }
+
+        function nextOf(list, cur) {
+          const i = list.indexOf(cur);
+          return list[(i + 1) % list.length];
+        }
+
+        /* ---------- 渲染 ---------- */
+        function render() {
+          document.documentElement.setAttribute('data-theme', state.theme);
+          dock.dataset.pet = state.pet;
+          dock.dataset.mode = state.mode;
+          dock.dataset.align = state.align;
+          dock.dataset.restore = state.restore;
+          dock.style.setProperty('--dock-bottom', state.bottom + 'px');
+
+          btnLive2d.setAttribute('aria-pressed', String(state.pet === 'live2d'));
+          btnKuro.setAttribute('aria-pressed', String(state.pet === 'kuro'));
+          btnSound.setAttribute('aria-pressed', String(state.sound));
+          btnSound.title = state.sound ? '关闭猫叫音效' : '开启猫叫音效';
+
+          if (state.labelMode === 'fixed') {
+            skinLabel.textContent = '换装';
+            kuroLabel.textContent = '换猫';
+          } else {
+            /* 现状行为：koharu 显示「换装」，其余模型显示模型名；换猫显示猫名 */
+            skinLabel.textContent = state.model === 'koharu' ? '换装' : state.model;
+            kuroLabel.textContent = state.cat;
+          }
+          btnSkin.title = '换装（当前：' + state.model + '）';
+          btnKuroSkin.title = '换一只猫（当前：' + state.cat + '）';
+
+          petCurrent.textContent =
+            (state.pet === 'live2d' ? '看板娘' : '打字猫') + ' · ' + (state.pet === 'live2d' ? state.model : state.cat);
+
+          stateEl.textContent =
+            'pet=' + state.pet + ' · model=' + state.model + ' · cat=' + state.cat +
+            ' · sound=' + (state.sound ? 'on' : 'off') + ' · mode=' + state.mode +
+            ' · align=' + state.align + ' · restore=' + state.restore +
+            ' · bottom=' + state.bottom + 'px · label=' + state.labelMode;
+
+          saveState();
+          syncConsoleButtons();
+        }
+
+        function syncConsoleButtons() {
+          document.querySelectorAll('#theme-buttons .c-btn').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b.dataset.themeSet === state.theme));
+          });
+          document.querySelectorAll('#state-buttons .c-btn').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b.dataset.preview === lastPreview));
+          });
+          document.querySelectorAll('.variant [data-set]').forEach((b) => {
+            const key = b.dataset.set;
+            const cur = key === 'bottom' ? String(state.bottom) : state[key];
+            b.setAttribute('aria-pressed', String(b.dataset.val === cur));
+          });
+          const phoneBtn = document.querySelector('[data-preview="phone"]');
+          if (phoneBtn) phoneBtn.setAttribute('aria-pressed', String(document.body.classList.contains('phone-preview')));
+        }
+
+        /* ---------- 状态预演 ---------- */
+        function blurInsideDock() {
+          const a = document.activeElement;
+          if (a && a !== document.body && dock.contains(a) && typeof a.blur === 'function') a.blur();
+        }
+
+        function setPhone(on) {
+          document.body.classList.toggle('phone-preview', on);
+          if (on) log('窄屏 375px 预览：桌宠与控制区不出现（与现网 @media ≤640px 一致）');
+          syncConsoleButtons();
+        }
+
+        function presetIdle() {
+          blurInsideDock();
+          dock.classList.remove('is-force-open', 'is-focus-demo');
+          dock.dataset.state = 'ready';
+          state.mode = '2d';
+          lastPreview = 'idle';
+          render();
+        }
+
+        function presetOpen(pet) {
+          blurInsideDock();
+          setPhone(false);
+          state.mode = '2d';
+          state.pet = pet;
+          dock.dataset.state = 'ready';
+          dock.classList.remove('is-focus-demo');
+          dock.classList.add('is-force-open');
+          lastPreview = pet === 'kuro' ? 'kuro' : 'live2d';
+          render();
+          log('预演：悬浮展开 · ' + (pet === 'kuro' ? '打字猫' : '看板娘'));
+        }
+
+        function presetLoading() {
+          blurInsideDock();
+          setPhone(false);
+          state.mode = '2d';
+          dock.classList.remove('is-focus-demo');
+          dock.classList.add('is-force-open');
+          dock.dataset.state = 'loading';
+          lastPreview = 'loading';
+          render();
+          log('预演：加载中（占位骨架 + 点点动画，mock）');
+        }
+
+        function presetError() {
+          blurInsideDock();
+          setPhone(false);
+          state.mode = '2d';
+          dock.classList.remove('is-focus-demo');
+          dock.classList.add('is-force-open');
+          dock.dataset.state = 'error';
+          lastPreview = 'error';
+          render();
+          log('预演：加载失败兜底（占位卡 + 重试，待定）');
+        }
+
+        function presetOff() {
+          blurInsideDock();
+          setPhone(false);
+          dock.classList.remove('is-force-open', 'is-focus-demo');
+          dock.dataset.state = 'ready';
+          state.mode = 'off';
+          lastPreview = 'off';
+          render();
+          log('预演：收起态，只留左下角恢复入口');
+        }
+
+        function presetKeyboard() {
+          setPhone(false);
+          dock.classList.remove('is-force-open');
+          dock.dataset.state = 'ready';
+          state.mode = '2d';
+          lastPreview = 'keyboard';
+          render();
+          dock.classList.add('is-focus-demo');
+          btnLive2d.focus();
+          log('预演：键盘焦点进入控制区 → 面板自动展开（焦点环 2px --link）');
+        }
+
+        /* ---------- 交互 ---------- */
+        function setKind(kind) {
+          if (state.pet === kind) return;
+          state.pet = kind;
+          dock.dataset.state = 'ready';
+          render();
+          log('mock：切换桌宠 → ' + (kind === 'kuro' ? '打字猫' : '看板娘'));
+        }
+
+        function simulateLoad(btn, after) {
+          if (dock.dataset.state !== 'ready') return;
+          dock.dataset.state = 'loading';
+          btn.classList.add('is-loading');
+          setTimeout(() => {
+            dock.dataset.state = 'ready';
+            btn.classList.remove('is-loading');
+            after();
+          }, 900);
+        }
+
+        btnLive2d.addEventListener('click', () => setKind('live2d'));
+        btnKuro.addEventListener('click', () => setKind('kuro'));
+
+        btnRefresh.addEventListener('click', () => {
+          simulateLoad(btnRefresh, () => {
+            render();
+            log('mock：刷新看板娘（重新加载 ' + state.model + '）');
+          });
+        });
+        btnSkin.addEventListener('click', () => {
+          simulateLoad(btnSkin, () => {
+            state.model = nextOf(MODELS, state.model);
+            render();
+            log('mock：换装 → ' + state.model);
+          });
+        });
+        btnKuroSkin.addEventListener('click', () => {
+          simulateLoad(btnKuroSkin, () => {
+            state.cat = nextOf(CATS, state.cat);
+            render();
+            log('mock：换猫 → ' + state.cat);
+          });
+        });
+        btnSound.addEventListener('click', () => {
+          state.sound = !state.sound;
+          render();
+          log('mock：猫叫音效 → ' + (state.sound ? '开' : '关'));
+        });
+        btnToggle.addEventListener('click', () => {
+          state.mode = 'off';
+          dock.classList.remove('is-force-open');
+          render();
+          log('mock：收起桌宠 → 只留左下角恢复入口');
+          btnRestore.focus();
+        });
+        btnRestore.addEventListener('click', () => {
+          state.mode = '2d';
+          render();
+          log('mock：叫回桌宠（记住的 ' + (state.pet === 'kuro' ? '打字猫 · ' + state.cat : '看板娘 · ' + state.model) + '）');
+          btnLive2d.focus();
+        });
+        btnRetry.addEventListener('click', () => {
+          dock.dataset.state = 'loading';
+          log('mock：重试加载桌宠…');
+          setTimeout(() => {
+            dock.dataset.state = 'ready';
+            log('mock：重试成功（示意）');
+          }, 800);
+        });
+
+        /* ---------- 控制台 ---------- */
+        const PREVIEWS = [
+          { key: 'idle', label: '静置', run: presetIdle },
+          { key: 'live2d', label: '悬浮 · 看板娘', run: () => presetOpen('live2d') },
+          { key: 'kuro', label: '悬浮 · 打字猫', run: () => presetOpen('kuro') },
+          { key: 'loading', label: '加载中', run: presetLoading },
+          { key: 'error', label: '加载失败', run: presetError },
+          { key: 'off', label: '收起态', run: presetOff },
+          { key: 'keyboard', label: '键盘焦点', run: presetKeyboard },
+          { key: 'phone', label: '窄屏 375px', run: () => setPhone(!document.body.classList.contains('phone-preview')) },
+        ];
+
+        const stateButtons = $('#state-buttons');
+        PREVIEWS.forEach((p) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'c-btn';
+          b.dataset.preview = p.key;
+          b.textContent = p.label;
+          b.addEventListener('click', () => {
+            if (p.key !== 'phone') setPhone(false);
+            p.run();
+          });
+          stateButtons.appendChild(b);
+        });
+
+        document.querySelectorAll('#theme-buttons .c-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.theme = b.dataset.themeSet;
+            render();
+            log('主题 → ' + (state.theme === 'dark' ? '暗色' : '亮色'));
+          });
+        });
+
+        document.querySelectorAll('.variant [data-set]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const key = b.dataset.set;
+            state[key] = key === 'bottom' ? Number(b.dataset.val) : b.dataset.val;
+            render();
+            log('变体：' + key + ' → ' + b.dataset.val);
+          });
+        });
+
+        const ACCEPTANCE = [
+          {
+            text: '鼠标不在桌宠上时，左下角没有展开的按钮组挡着正文（收起态除外）。',
+            btn: '看静置态',
+            run: () => {
+              presetIdle();
+              log('验收 1：静置态，控制区隐藏，只剩桌宠');
+            },
+          },
+          {
+            text: '鼠标移入桌宠区域，控制项出现在桌宠右侧、不再出现在下方；桌宠本体不被挤动。',
+            btn: '看展开态',
+            run: () => {
+              presetOpen('live2d');
+              log('验收 2：控制区在桌宠右侧，桌宠盒模型固定不动');
+            },
+          },
+          {
+            text: '控制项展开时与桌宠本体互不遮挡；桌面窗口宽度下全部按钮完整可见、可点，不超出视口。',
+            btn: '看展开态',
+            run: () => {
+              presetOpen('live2d');
+              log('验收 3：面板紧贴桌宠右侧（最右 295px），底部对齐不溢出视口底边');
+            },
+          },
+          {
+            text: '可切换到另一只桌宠；切换后右侧只显示该桌宠适用的操作（看板娘：刷新、换装；打字猫：换猫、音效），并附带收起入口。',
+            btn: '开始切换',
+            run: () => {
+              presetOpen('live2d');
+              log('验收 4：点面板顶部「打字猫 / 看板娘」切换，操作组随当前桌宠替换');
+            },
+          },
+          {
+            text: '看板娘的刷新、换装，打字猫的换猫、音效开关在右侧控制区里都能正常点击生效（与现状行为一致）。',
+            btn: '开始点击',
+            run: () => {
+              presetOpen('live2d');
+              log('验收 5：点「刷新 / 换装」看加载脉冲；切到打字猫点「换猫 / 音效」');
+            },
+          },
+          {
+            text: '点收起后桌宠与右侧控制项一并收起，同时仍有一个始终可见的恢复入口可立即把桌宠叫回来；收起状态下控制区不依赖悬浮即可操作。',
+            btn: '看收起态',
+            run: () => {
+              presetOff();
+              log('验收 6：收起态只剩左下角「桌宠」恢复入口，点它叫回');
+            },
+          },
+          {
+            text: '鼠标移出桌宠与控制区后，控制项按设计隐藏，不再持续遮挡正文。',
+            btn: '看静置态',
+            run: () => {
+              presetIdle();
+              log('验收 7：鼠标移出即隐藏；桌宠与面板间的透明桥保证穿过空隙不闪断');
+            },
+          },
+          {
+            text: '刷新页面后，之前选定的桌宠种类、皮肤、音效开关与收起状态仍被记住。',
+            btn: '提示',
+            run: () => {
+              log('验收 8：原型用 localStorage（proto-req001-state）模拟记忆，改完选择后刷新本页可见；真实实现沿用现有 key');
+            },
+          },
+          {
+            text: '键盘 Tab 可依次聚焦到控制项，并具备可见焦点与可读的名称（无障碍不倒退）。',
+            btn: '键盘演练',
+            run: () => {
+              presetKeyboard();
+              log('验收 9：Tab 进入隐藏控制区时面板自动展开；按钮均有文字名称与 :focus-visible 焦点环');
+            },
+          },
+          {
+            text: '窄屏（手机）下首页不出现桌宠与控制区，与现状一致。',
+            btn: '375px 预览',
+            run: () => {
+              setPhone(true);
+              log('验收 10：375px 窄屏预览，桌宠与控制区均不出现');
+            },
+          },
+        ];
+
+        const accList = $('#acc-list');
+        ACCEPTANCE.forEach((a, i) => {
+          const li = document.createElement('li');
+          const strong = document.createElement('strong');
+          strong.textContent = '验收 ' + (i + 1) + '：';
+          const txt = document.createTextNode(a.text);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'acc-act';
+          btn.textContent = a.btn;
+          btn.addEventListener('click', a.run);
+          li.appendChild(strong);
+          li.appendChild(txt);
+          li.appendChild(btn);
+          accList.appendChild(li);
+        });
+
+        consoleToggle.addEventListener('click', () => {
+          const open = !consoleEl.classList.contains('is-open');
+          consoleEl.classList.toggle('is-open', open);
+          consoleToggle.setAttribute('aria-expanded', String(open));
+        });
+        $('#console-close').addEventListener('click', () => {
+          consoleEl.classList.remove('is-open');
+          consoleToggle.setAttribute('aria-expanded', 'false');
+        });
+        $('#reset-btn').addEventListener('click', () => {
+          try {
+            localStorage.removeItem(LS_KEY);
+          } catch (e) {
+            /* ignore */
+          }
+          state = Object.assign({}, DEFAULTS);
+          dock.classList.remove('is-force-open', 'is-focus-demo');
+          dock.dataset.state = 'ready';
+          lastPreview = 'idle';
+          setPhone(false);
+          render();
+          log('已清空 mock 记忆并重置');
+        });
+
+        /* ---------- 初始化 ---------- */
+        render();
+        if (window.innerWidth >= 1100) {
+          consoleEl.classList.add('is-open');
+          consoleToggle.setAttribute('aria-expanded', 'true');
+        } else {
+          consoleEl.classList.remove('is-open');
+          consoleToggle.setAttribute('aria-expanded', 'false');
+        }
+        log('原型已加载（MOCK）：桌宠为 SVG 占位插画，交互均为本地模拟');
+      })();
+    </script>
+  </body>
+</html>
