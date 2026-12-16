@@ -1,7 +1,7 @@
 ---
 id: ISSUE-002
 title: 修复 P1：搜索结果样式失效 + 暗色首页首屏过亮
-status: open
+status: closed
 owner: leader-myblog-A班
 涉及: [my-blog]
 负责人: zhanghao
