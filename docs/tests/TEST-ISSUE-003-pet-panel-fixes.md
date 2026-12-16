@@ -7,46 +7,49 @@ owner: 测试工程师
 负责人: zhanghao
 环境: 本机 + 合入后生产地址（https://blog.zhgyx.dpdns.org/）
 来源引用:
-  - docs/issues/ISSUE-003-pet-panel-fixes.md
+  - docs/issues/ISSUE-003-pet-panel-fixes.md（含架构师 e98667f「修复方向与验收点」与设计师 PR #6 口径）
 ---
 
 # TEST-ISSUE-003 · ISSUE-003 测试计划
 
 ## 范围
 
-ISSUE-003 的：**P1-a** 鼠标点面板按钮后移出不收起（`:focus-within` 粘住）；**P1-b** 桌宠压侧栏「分类」卡 / 文章内容、768 平板；**P2** 暗色面板边界 / hover-intent 延迟 / 无 hover 触屏策略；**P3**（若验收点纳入）面板高度 / 悬停本体反馈 / `#pet-current` aria-live。
-判据 = `docs/issues/ISSUE-003-pet-panel-fixes.md`「修复方向与验收点」（架构师待回写）+ 设计师在 PR #6 的平板策略/面板边界/延迟口径。
-回归基线：REQ-001 已验收行为（右侧面板 142px、gap 10、底对齐、切换/操作/收起恢复/记忆/Tab/375 隐藏）不能退步。
+ISSUE-003：**P1-a + P2-2** 鼠标点按钮后不粘住 + hover-intent 延迟（JS 输入模态 + `data-panel` 状态机，120ms 开 / 160ms 关 / 键盘 0ms）；**P1-b** 侧栏/文章页避让（页脚 `--pet-safe: 240px` + `≤960` 0.8× + `(hover:none)` 隐藏并跳过挂载）；**P2-1** 暗色面板边界（新令牌 `--surface-raised`/`--border-raised`）；**P3（本期做，对应 P2-3）** 合并标题行（`#pet-current` 顶部单行 + aria-live）、桌宠悬停上浮 2px。
+判据 = `docs/issues/ISSUE-003-pet-panel-fixes.md`「修复方向与验收点」（e98667f）+ 设计师 PR #6 口径。
+回归基线：REQ-001 行为不能退步（1280 尺寸仍 135/200、面板 142 / gap 10 / 底对齐、切换/操作/收起恢复/记忆/Tab/375 隐藏、z 90/100）；注意两处新口径：① 0.8× 只作用于 641–960 鼠标窗口；② 悬停上浮 2px 期间底对齐按「静置或相对 dock 底边」判，不拿悬停中 ±1px 误判。
+不纳入：256 缩按钮/减少字号、loading/error 兜底、拖拽、停靠页脚、`(hover:none)` 点按开合（B 案待负责人拍）。
 
 ## 修前基线（分支 fix/ISSUE-003-pet-panel-fixes @ b39a317，基于 master 8134b4b）
 
 - 环境：本机 worktree `E:/github/my-blog-wt/ISSUE-003`，Node v24.23.0 / npm 11.13.0；`npm ci` 成功。
 - 门禁：`npm test` **10 文件 / 170 通过 / 0 失败** · `npm run build` **33 页** · `npm run check` **0 errors / 0 warnings / 8 hints**。
 - 线上复现（生产 https://blog.zhgyx.dpdns.org/，master 8134b4b；证据 `~/.config/alma/scratch/issue003-baseline/`）：
-  - **P1-a**：悬停桌宠 → 点 `#ms-refresh` → 鼠标移到 (800,300) 等 600ms：`hover=false`、`focus-within=true`、`activeElement=#ms-refresh`、`:focus-visible=false`，但 `.pet-panel` `opacity:1`、`pointer-events:auto`（面板一直盖着）。截图 `P1a-after-click-mouseout.png`。
-  - **P1-b**：1280×900 `/blog/`：侧栏「分类」卡 rect `[60,560,260,239]` 与桌宠视觉盒 `[8,704,135,180]` 重叠；在重叠区域取点 (100,717) / (100,758) / (110,760) / (90,740) 的 `elementFromPoint` 命中 `#live2d-container`（桌宠 canvas），不是下面的分类链接（「随笔」「项目」文字被挡）。截图 `P1b-blog-1280x900.png`。768×1024 触屏（`hasTouch`）：`(hover: none)` 命中、`(pointer: coarse)` 命中，`#pet-widget` 仍 `display:block`、无 hover 入口。截图 `P1b-blog-768x1024.png`、`P2-tablet-768.png`。
-  - **P2**：暗色面板 `background: rgb(17,26,43)`、`border-color: rgb(31,42,61)`（面板与边框低对比、边界弱，设计师实测 1.21:1）；`transition-duration: 0.22s`，悬停无 intent 延迟（鼠标移到桌宠即开始展开）。截图 `P2-dark-panel.png`。
+  - **P1-a**：悬停桌宠 → 点 `#ms-refresh` → 鼠标移到 (800,300) 等 600ms：`hover=false`、`focus-within=true`、`activeElement=#ms-refresh`、`:focus-visible=false`，但 `.pet-panel` `opacity:1`、`pointer-events:auto`。截图 `P1a-after-click-mouseout.png`。
+  - **P1-b**：1280×900 `/blog/`：「分类」卡 rect `[60,560,260,239]` 与桌宠视觉盒 `[8,704,135,180]` 重叠；点 (100,717)/(100,758)/(110,760)/(90,740) `elementFromPoint` 命中 `#live2d-container` 而非分类链接；页脚 `padding` 32px、无安全区。截图 `P1b-blog-1280x900.png`。768×1024 hasTouch：`(hover:none)` / `(pointer:coarse)` 命中、`#pet-widget` 仍 `display:block`。
+  - **P2**：暗色面板 bg `rgb(17,26,43)` / border `rgb(31,42,61)`（1.21:1）；`transition 0.22s`，悬停即开始展开（无 120ms intent 延迟）。截图 `P2-dark-panel.png`、`P2-tablet-768.png`。
 
 ## 用例
 
-前置说明：本项目无独立镜像/容器部署；页面项在本机分支 worktree 用 `npm run dev` 真 Chrome 实测并截图（亮/暗、1280×900、768×1024、375×812）；线上复核前置为合入 master 后 Cloudflare Pages 自动部署完成。
+前置说明：本项目无独立镜像/容器部署；页面项在本机分支 worktree 用 `npm run dev` 真 Chrome 实测并截图（亮/暗、1280×900、768×1024 触屏模拟与桌面鼠标、375×812）；线上复核前置为合入 master 后 Cloudflare Pages 自动部署完成。
 **向 DevOps 的环境需求：0 条**；**向负责人预告的真人陪测项：0 条**（暗色边界 / 延迟 / 平板策略以设计师口径 + 截图确认为准）。
 
 | # | 用例 | 前置 | 步骤 | 期望 | 结果 |
 |---|---|---|---|---|---|
-| P1A-1 | 鼠标点击面板按钮后移出不粘住（P1-a） | 无 | 1280×900 首页/文章页：悬停桌宠 → 依次点 `#ms-refresh`、`#ms-skin`、`#pet-kuro`、`#kuro-skin`、`#kuro-sound` 等（含切桌宠后）→ 鼠标移到 (800,300)，等过渡（~500ms）：查 `.pet-panel` computed opacity / pointer-events、`#pet-widget` 的 `:hover` / `:focus-within`、`document.activeElement`、`:focus-visible` | 点击后面板按钮操作照常生效；鼠标移出后 `.pet-panel` 回到隐藏（按验收口径：opacity 0 / pointer-events none，过渡完成后）；不再因鼠标点击留下的焦点（`:focus-within` 非 `:focus-visible`）把面板粘住 | 待测 |
-| P1A-2 | 收起恢复后不粘住 + 键盘聚焦仍能展开（P1-a） | 无 | ① 悬停 → 点 `#ms-toggle` 收起（焦点按现状到 `#pet-restore`）→ 点 `#pet-restore` 恢复 → 鼠标移到 (800,300) 等过渡，查面板是否隐藏/焦点状态；② 键盘：鼠标不在桌宠上，用 Tab 聚焦到面板按钮（`:focus-visible`）→ 面板是否展开；再 Tab/Shift+Tab 移出或 blur → 面板收起 | 点「叫回桌宠」后鼠标移出面板不粘住（不因程序转移的焦点常开）；键盘 Tab 进入（`:focus-visible`）时面板仍按设计展开、键盘可用；焦点离开即收起；焦点环正常 | 待测 |
-| P1A-3 | 焦点/展开条件的回归断言或守卫（P1-a） | 无 | 按架构师验收点：查是否新增静态/单测断言（如 `scoped-styles.test.ts` / 新增测试）能拦住「用普通 `:focus-within` 当展开条件」或锁住约定写法；有则跑 `npm test` 并做反证（旧写法/旧片段必须红，自检在）；无则按验收点原文核对 | 新增断言存在且有效（对旧写法敏感、带自检），不误伤其他组件；`npm test` 全绿 | 待测 |
-| P1B-1 | 1280 侧栏页不再遮挡「分类」卡/可交互内容（P1-b） | 无 | 1280×900 打开 `/blog/`、`/tags/`、`/categories/`、`/archive/`、`/series/`：量桌宠视觉盒与侧栏「分类」卡（及其他 sidebar widget 链接）是否重叠；在重叠候选点做 `elementFromPoint` 应命中链接/文字而非 `#pet-widget`；实际点击分类链接可跳转；亮/暗各看并截图 | 侧栏「分类」卡及侧栏链接/文字不再被桌宠遮挡（重叠为 0，或口径允许的避让方案生效）；可点击正常跳转；桌面其余区域无新遮挡 | 待测 |
-| P1B-2 | 文章页 / 表格 / 正文不被桌宠遮挡（P1-b） | 无 | 1280×900 打开文章页（含表格/代码块的文章，如 `/blog/tmux-guide/`、`/blog/pocket-tools/`）滚动到中下部：量桌宠视觉盒与 `.article-body` / 表格 / 正文可读区域是否重叠、在重叠点 `elementFromPoint` 命中什么；检查无横向溢出、无新遮挡 | 桌宠不再压正文文字/表格/可交互元素（按验收口径）；不影响阅读与选择；亮/暗正常 | 待测 |
-| P1B-3 | 768 平板（`hover:none`）策略（P1-b / P2） | 无 | 模拟 768×1024 触屏（`hasTouch`、`(hover: none)` 命中）：按设计师口径核对——若口径是隐藏：`#pet-widget` `display:none`（含桌宠/面板/恢复胶囊）；若是点按开合：点桌宠/按钮能开合面板、点外部关闭、不再常驻遮挡；同时看 641–768 宽桌面鼠标（`hover:hover`）不受误伤 | 768 `hover:none` 行为与设计师口径一致：不出现无法操作、常驻遮挡的桌宠；点按方案可正常开合；桌面鼠标端行为不变 | 待测 |
-| P2-1 | 暗色面板边界可辨（P2） | 无 | 亮/暗主题下悬停展开桌宠面板：取 `background` / `border-color` 计算与面板底的对比度（按设计师口径阈值）并截图；检查亮色主题不因改动变差 | 暗色下面板轮廓清晰可辨（border 与 panel 底色达到口径对比度 / 口径方案生效），与文章卡片不再糊成一片；亮色主题无退化 | 待测 |
-| P2-2 | hover-intent 延迟（P2） | 无 | 桌面 1280×900：鼠标从远处移入桌宠，在 0 / 50ms / 100ms / 200ms 采样 `.pet-panel` opacity（按口径延迟 100–150ms）；移入后在延迟内移出看不会闪出；停在桌宠上超过延迟后展开；键盘 Tab 聚焦不受延迟影响（立即/按原过渡展开）；鼠标经 10px 桥到面板保持展开 | 鼠标划过不立即弹面板，按口径延迟（100–150ms）后才展开；延迟内移出不弹；键盘 focus 不等延迟；桥接仍不闪断 | 待测 |
-| P2-3 | P3 项（按验收点纳入时核对） | 无 | 读架构师验收点：① 面板高度是否调整到口径（现 260.7px 高于桌宠）；② 桌宠悬停本体是否有反馈（如缩放/高亮，按设计师口径）；③ `#pet-current` 是否加 `aria-live` 并随切换更新；逐项按验收点核对 | 验收点纳入的 P3 项符合口径；未纳入的不判 | 待测 |
-| R-1 | REQ-001 核心行为回归（几何/切换/操作/收起恢复/记忆） | 无 | 1280×900 亮/暗：悬停面板在桌宠右侧 gap≈10、width 142、底对齐、不挤出视口；切看板娘/打字猫只显适用操作；刷新/换装/换猫/音效生效且 `#pet-current`/title 同步；收起 → `#pet-restore` 胶囊、不 hover 可点、恢复后按记忆回来；5 个 localStorage key 刷新保留、`?kanban=off` 生效 | 与 REQ-001 验收一致，无回归 | 待测 |
-| R-2 | 键盘/无障碍与层级/窄屏回归 | 无 | ① Tab 顺序与焦点环、焦点进入展开/离开收起；收起态仅 `#pet-restore` 可达；② 搜索遮罩 z 100 盖住桌宠（z 90）；③ 375×812 亮/暗 `#pet-widget` 整体 `display:none`、无横向滚动；641px 边界行为按口径 | 键盘/层级/窄屏行为与 REQ-001 一致；无新回归 | 待测 |
-| G1 | 三件门禁与改动面 | 无 | 分支上跑 `npm test`、`npm run build`、`npm run check`；`git diff --name-only` 核对改动清单；按 HC-1 起手式扫改动组件裸色值；确认 `consts.ts` 等无关文件未被改 | `npm test` 不低于基线 170 且全过；`npm run build` 33 页；`npm run check` 0 errors；HC-1 无裸色值；改动面仅本 issue 相关文件（+docs） | 待测 |
-| G2 | 合入后线上复核 | 环境:合入 master 后生产自动部署 | 合入并自动部署后在 https://blog.zhgyx.dpdns.org/ 重跑：P1A-1/P1A-2（点击→移出是否收起、键盘焦点展开）、P1B-1（/blog/ 侧栏分类卡）、P2-1（暗色边界）、P2-2（延迟）、P1B-3（768 触屏策略），截图留证 | 线上与本地一致，无回归、零 pageerror / console error | 待测 |
+| P1A-1 | 鼠标点面板按钮后移出不粘住（P1-a） | 无 | 1280×900 首页/文章页：悬停桌宠 → 依次点 `#ms-refresh`、`#ms-skin`、`#pet-kuro`、`#kuro-skin`、`#kuro-sound` → 鼠标移到 (800,300)，等 ~600ms（160ms 离开延迟 + 220ms 过渡）：查 `.pet-panel` computed opacity / pointer-events、`#pet-widget` `data-panel`、`:hover` / `:focus-within`、`activeElement` | 各按钮操作照常生效；移出后面板收起：`data-panel === 'closed'`、`opacity === '0'`、`pointer-events === 'none'`；即使 `activeElement` 仍是刚点的按钮也不因残留焦点展开（不再用裸 `:focus-within` 当展开条件） | 待测 |
+| P1A-2 | 收起/叫回（鼠标）与键盘焦点路径（P1-a） | 无 | ① 鼠标：点 `#ms-toggle` → off 态、`#pet-restore` 可点、面板不展开；鼠标点 `#pet-restore` 叫回 → `document.activeElement !== #pet-live2d`（不抢焦点）；鼠标移到 (800,300) 等 ~600ms → 面板 `opacity:0` / `data-panel:'closed'`；② 键盘（鼠标不在桌宠上）：Tab 进面板按钮（`:focus-visible`）→ `data-panel === 'open'` 立即（focusin 后 ≤50ms，不等 120ms）、焦点环 2px `--link`；面板内 Enter/Space 操作后焦点保留、面板保持展开；Tab 走完面板离开 widget → `data-panel === 'closed'` 立即（0ms，不套 160ms）；收起态 Tab 只达 `#pet-restore`，键盘 Enter 叫回 → 焦点 `#pet-live2d` 且面板立即展开 | 鼠标路径：叫回不抢焦点、移开即收（600ms 内 opacity 0）；键盘路径：进入立即开 / 离开立即关 / Tab 顺序与焦点环正常 / 收起态仅恢复胶囊可达 / 键盘叫回焦点回首项并立即展开 | 待测 |
+| P1A-3 | `pet-panel.test.ts` 守卫与反证（P1-a） | 无 | ① `npm test` 看新增 `src/lib/pet-panel.test.ts`：`isKeyboardActivation(0)===true`、`isKeyboardActivation(1)===false`；`PET_OPEN_DELAY_MS ∈ [100,150]`、`PET_CLOSE_DELAY_MS === 160`；自检（恒 true / 0ms / 500ms 伪实现判失败）；源扫描 `ModelWidget.astro`：不得含 `.pet-widget:is(:hover, :focus-within)` 或裸 `:focus-within` 展开条件；须有 `.pet-widget[data-panel='open'] .pet-panel`、延迟常量、`pointerenter`/`pointerleave`、`focusin`/`focusout`、`modality` 区分、`isKeyboardActivation` 用于 `#pet-restore` 焦点转移；② **反证**：临时把 `ModelWidget.astro` 改回旧写法（裸 `:focus-within` / 无 `data-panel` / 无延迟）跑对应断言必须红，还原后绿 | 纯函数与源扫描断言齐全且对旧写法敏感、自检有效、`npm test` 全绿 | 待测 |
+| P1B-1 | 1280 侧栏页页底不遮挡分类卡/链接（P1-b） | 无 | 1280×900 亮/暗打开 `/blog/`、`/tags/`、`/categories/`、`/archive/`、`/series/`：① `getComputedStyle(.site-footer).paddingBottom === '240px'`；② `scrollTo(0, scrollHeight)` 滚到页底后，`aside.sidebar > .card` 全部 `rect.bottom ≤ #pet-widget` rect.top；③ 页底时在「分类」卡链接/页脚链接中心 `elementFromPoint` 命中链接/文字而非 `#live2d-container`/`#pet-widget`，实际点击可跳转；截图 | 页脚安全区 240px 生效；页底时侧栏所有卡（含「分类」）与链接在桌宠上方且可点；亮/暗正常。**滚动中段桌宠短暂掠过内容属固定层常态，不判缺陷** | 待测 |
+| P1B-2 | 1280 文章页页底正文/表格不被遮挡（P1-b） | 无 | 1280×900（亮/暗）`/blog/tmux-guide/`、`/blog/pocket-tools/`：滚到页底后 `.prose` 最后一个块级元素（含表格/代码块）`rect.bottom ≤ pet.top`；末段 `elementFromPoint` 命中正文；`scrollWidth <= innerWidth`；页脚 padding 240px；截图 | 页底时正文末块（含表格/代码块）在桌宠上方、末段文字可选中/链接可点、无横向溢出；滚动中段掠过不判缺陷 | 待测 |
+| P1B-3 | 768×1024 触屏 `(hover:none)` 默认 A：隐藏 + 跳过挂载（P1-b / P1-b-3） | 无 | 触屏模拟（`hasTouch`、`isMobile`，`(hover:none)` 命中）768×1024 打开 `/blog/`、`/`：查 `#pet-widget` computed display、`.site-footer` padding-bottom、页面是否插入 `/live2d.min.js` `<script>` / 是否请求 kurocat vendor chunk、localStorage 是否被写、是否留 240px 空白；截图 | `#pet-widget` `display:none`（桌宠/面板/恢复胶囊均不出现）；页脚 padding-bottom `32px`；无 `/live2d.min.js` script 注入、无 kurocat 引擎 chunk 请求（初始化 `matchMedia('(hover:none)')` 直接 return）；不写 localStorage；无多余 240px 空白 | 待测 |
+| P1B-4 | 768×1024 桌面鼠标 `(hover:hover)`：0.8× 桌宠（P1-b） | 无 | 768×1024 无 touch（`hover:hover`）打开 `/` 与 `/blog/`：悬停看板娘与打字猫：量 `.pet-stage-wrap` rect（看板娘 108×144 / 打字猫 160×168）、`#live2d-container` computed transform（`matrix(0.36, …)`）、面板 computed `left`（≈118px/170px）、宽 142、`bottom` 相对 dock 对齐、页脚 padding-bottom 240；滚到页底正文末块不被压；截图 | 768 鼠标窗口桌宠可见且 0.8×（108×144 / 160×168）；面板仍贴新右缘 +10、宽 142、底对齐；页脚 240px；页底内容在桌宠上方 | 待测 |
+| P1B-5 | 375×812 与其它页页脚回归（P1-b） | 无 | 375×812 亮/暗打开 `/`、`/blog/`：`#pet-widget` display none、`.site-footer` padding-bottom 32px、无横向滚动；1280 首页 `/`、404 页：页脚 padding-bottom 240 且不压页脚以上内容 | 375 桌宠不出现、页脚 32 无多余空白、无横向滚动；1280 其它页页脚 240 安全区生效 | 待测 |
+| P2-1 | 暗色面板边界新令牌与亮色不变（P2-1） | 无 | ① `npm test` 看 `tokens.test.ts` 新断言：亮/暗成对声明 `--surface-raised` / `--border-raised`；亮两枚 == `--card` / `--border`；暗 `border-raised` 对 `surface-raised` ≥1.8（1.92）且对 `--card` ≥2.0（2.29），自检旧 `--border` 值 1.21 判不达标；亮暗 `--text-soft`/`--link` 对 `--surface-raised` ≥4.5；选中底合成后 `--text`/`--link` ≥4.5（暗 8.99/5.17）；② 暗色 `/`、`/blog/` 悬停面板：computed bg `rgb(26,41,66)`（#1a2942）、border-color `rgb(64,85,115)`（#405573）、box-shadow 含 inset 顶部高光 `rgba(255,255,255,0.08)`；③ 亮色：面板 bg `rgb(255,255,255)`、border `rgb(227,232,239)`、box-shadow 仅 `--shadow-lift`（无 inset）；选中 tab 仍 `--brand-soft` 底 + `--brand` 边；hover 未选中底为 `color-mix` 新值（≈#f4f4f4）；截图亮/暗交设计师确认 | 新令牌/断言绿且自检有效；暗色面板轮廓可辨（bg/border/inset 高光实测符合口径）；亮色基础 surface/border/shadow 不变、hover/分隔线按新口径；HC-1 组件无裸色值 | 待测 |
+| P2-2 | hover-intent 120/160 延迟（P2-2） | 无 | 桌面 1280×900：鼠标从远处移入桌宠，按 `data-panel` / opacity 采样：进入后 100ms 仍 closed、~120ms（±20ms 抖动）才 open、等 ~500ms 后 `opacity:1`；120ms 内移出 → 全程未显示；已展开后移出 → ~160ms（±20ms）后 closed/opacity 0；宽限内重新进入 → 取消收起保持展开；鼠标经 10px 桥移入面板不触发离开、不重新计时；键盘 focus 0ms（见 P1A-2）；`prefers-reduced-motion` 下过渡归零但 120/160 功能延迟保留 | 进入 120ms 后才展开（100ms 采样仍 closed）；120ms 内离开不闪出；离开 160ms 后才收起（宽限内回来取消）；桥接不重置计时；键盘 0ms；reduced-motion 过渡 0 但延迟仍在 | 待测 |
+| P2-3 | P3 合并标题行 / `aria-live` / 悬停上浮 2px（本期做） | 无 | ① DOM：面板内首元素为 `#pet-current`（`aria-live="polite"`、`aria-atomic="true"`）、无 `.pet-panel-title`、底部无第二条 `.pet-current`；面板高度约 233–235px（≤240，修前 260.7）；② 文案：初始 `桌宠 · koharu`；换装 → `桌宠 · {下一个模型 id}`；切打字猫/换猫 → `桌宠 · {猫名}`（如 `桌宠 · 大肥鱼`）；长文案 ellipsis 一行；③ 按钮 `.pet-tab,.pet-btn` computed height 仍 32px、字号 0.82rem、面板 padding 8px、组 gap 3px；④ 悬停桌宠：`.pet-stage-wrap` 过渡后 computed translate `0px -2px`（rect.top 静置 -2px、宽高不变），移开回 `0px 0px`；面板仍左缘贴桌宠右缘 +10、宽 142；静置底对齐 ±1；reduced-motion 无过渡瞬时到位；off 态不生效；截图 | 只有顶部一条标题行（`桌宠 · …`）且 aria-live 播报、面板高 233–235px；按钮尺寸未缩；悬停上浮 2px 可回归、移开复原；底对齐口径正确；reduced-motion 瞬切 | 待测 |
+| R-1 | REQ-001 核心行为回归（1280 几何 / 切换 / 操作 / 收起恢复 / 记忆） | 无 | 1280×900 亮/暗（静置或相对 dock 底边，悬停上浮 2px 不按 ±1 误判）：悬停面板右缘 +10、width 142、底对齐、不挤出视口；看板娘 stage 仍 135×180 / 打字猫 200×210；切看板娘/打字猫只显适用操作；刷新/换装/换猫/音效生效且 `#pet-current`/title 同步；收起 → `#pet-restore` 胶囊、不 hover 可点、恢复后按记忆回来；5 个 localStorage key 刷新保留、`?kanban=off` 生效 | 与 REQ-001 验收一致，无退步；1280 尺寸不变；面板标题行文案按新口径（`桌宠 · …`） | 待测 |
+| R-2 | 键盘/层级/窄屏与 641–960 断点回归 | 无 | ① Tab 顺序不变、焦点环、焦点进入立即开/离开立即关；收起态仅 `#pet-restore` 可达；② 搜索遮罩 z 100 盖住桌宠（z 90）；③ 375 隐藏 & 页脚 32（见 P1B-5）；④ 641–960（如 700、800 宽）鼠标窗口 0.8×；961+ 恢复 1×；641 边界与 ≤640 见口径 | 键盘、层级、窄屏、断点行为符合口径、无新回归 | 待测 |
+| G1 | 三件门禁与改动面 | 无 | 分支上跑 `npm test`、`npm run build`、`npm run check`；`git diff --name-only 8134b4b..HEAD` 核对改动清单（源码/测试仅 `ModelWidget.astro`、`layout.css`、`tokens.css`、`src/lib/pet-panel.ts`（新）、`src/lib/pet-panel.test.ts`（新）、`src/styles/tokens.test.ts` + docs）；`consts.ts` 未改；按 HC-1 起手式扫改动组件裸色值 | `npm test` 全过（基线 10 文件 170 条 + 新增 `pet-panel.test.ts` + `tokens.test.ts` 新断言）；`npm run build` 33 页；`npm run check` 0 errors；改动面与验收点清单一致；HC-1 无裸色值 | 待测 |
+| G2 | 合入后线上复核 | 环境:合入 master 后生产自动部署 | 合入并自动部署后在 https://blog.zhgyx.dpdns.org/ 重跑：P1A-1/P1A-2（点击移出不粘、鼠标叫回不抢焦点）、P1B-1（/blog/ 页底分类卡可点）、P1B-3（768 触屏隐藏）、P2-1（暗色面板 bg/border）、P2-2（延迟）、P2-3（标题行/上浮 2px），截图留证 | 线上与本地一致，无回归、零 pageerror / console error | 待测 |
 
 ## 结果
 
@@ -60,8 +63,9 @@ ISSUE-003 的：**P1-a** 鼠标点面板按钮后移出不收起（`:focus-withi
 
 ## 未覆盖 / 风险
 
-- 架构师「修复方向与验收点」与设计师口径（暗色面板边界方案/阈值、hover 延迟具体毫秒、768 平板隐藏还是点按、P3 是否纳入）尚未回写；落定后按验收点逐条对齐并同步本计划。
-- P1-b 的栏宽/避让方案（移动 dock、避让侧栏安全区、隐藏等）以验收点为准，本计划只验「侧栏卡/正文可点、可读、不被遮挡」的结果。
-- 768 触屏的 `hover:none` 通过 Playwright `hasTouch` 模拟，非真机；`pointer: coarse` / 视口断点边缘（640/641/768px）细节以口径为准。
-- hover-intent 延迟的采样用 `opacity` 轮询，受浏览器调度抖动影响约 ±20ms，按口径区间判定。
+- 口径以架构师 e98667f 验收点 + 设计师 PR #6 评论为准；若实现中再调整由上游回写并同步本计划。
+- P1-b 的判定按设计师口径：**滚到页底**验（`rect.bottom ≤ pet.top`、`elementFromPoint`、链接可点）；滚动中段桌宠短暂掠过内容属固定层常态、**不判缺陷**；「全程零重叠 / 侧栏页隐藏桌宠 / 停靠页脚」不在本期默认（待负责人另拍）。
+- `(hover:none)` 平板默认按 A（隐藏 + 跳过挂载）；B「点按开合」待负责人拍，不在本期验收。768 触屏用 Playwright `hasTouch` 模拟，非真机；断点边界（640/641/960/961）按口径看。
+- 悬停上浮 2px 是设计口径：悬停中 stage rect.top 比静置高 2px，底对齐不按悬停态 ±1px 误判（用静置或相对 dock 底边）。
+- hover-intent 延迟用 `data-panel`/opacity 轮询采样，受浏览器调度抖动约 ±20ms，按口径区间判。
 - 线上复核在合入自动部署后执行，执行前确认线上已是新构建。
