@@ -21,4 +21,5 @@ npm run dev       # 本地看页面 http://localhost:4321
 ## 坑
 
 - `.astro` 组件没有单测，改了靠 `npm run build` + 本地预览看效果。
+- `.astro` 的 `<style>` 会加 `data-astro-cid` 作用域：`<script>` 里 `createElement` 造的动态节点没有这个属性，动态节点上的样式选择器要写成 `.results :global(a)` 这种（`src/styles/scoped-styles.test.ts` 会拦未包 `:global()` 的动态类名/标签）。
 - 改完记得刷新 `dist/` 里的东西不要入库（`.gitignore` 已忽略）。
