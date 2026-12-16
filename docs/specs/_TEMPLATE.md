@@ -34,6 +34,7 @@ owner: 架构师
 
 - [ ] `npm test` 通过（新增/改动的 `src/**/*.test.ts` 用例：…）
 - [ ] `npm run build` 通过
+- [ ] `npm run check` 通过
 - [ ] <页面行为验收项>
 
 ## 6 · 回滚方案
@@ -46,4 +47,4 @@ owner: 架构师
 
 ## 8 · 生成物与校验
 
-<要跑的命令：`npm test` / `npm run build`；补哪些测试。>
+<要跑的命令：`npm test` / `npm run build` / `npm run check`；补哪些测试。>

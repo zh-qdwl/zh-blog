@@ -26,6 +26,7 @@ owner: 测试工程师
 
 - `npm test`：
 - `npm run build`：
+- `npm run check`：
 - 页面检查：
 
 ## 未覆盖 / 风险

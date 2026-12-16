@@ -21,7 +21,7 @@
 5. **验收 checklist** —— 可勾、可验（带 `npm test` 用例 / 页面动作）
 6. **回滚方案** —— 代码怎么 revert
 7. **实现方案** —— 技术选型、职责划分、风险
-8. **生成物与校验** —— 要跑 `npm test` / `npm run build`，补哪些测试
+8. **生成物与校验** —— 要跑 `npm test` / `npm run build` / `npm run check`，补哪些测试
 
 ## 为什么重要
 
