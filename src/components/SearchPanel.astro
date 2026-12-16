@@ -31,7 +31,9 @@
   .overlay {
     position: fixed;
     inset: 0;
-    z-index: 50;
+    /* 固定层层级：页头 20（layout.css）< 悬浮按钮 80（FloatingActions.astro）
+       < 桌宠 90（ModelWidget.astro）< 搜索遮罩 100。以后新增固定层不得 ≥100 */
+    z-index: 100;
     display: flex;
     justify-content: center;
     align-items: flex-start;

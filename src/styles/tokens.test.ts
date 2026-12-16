@@ -47,6 +47,8 @@ function readThemes(): { light: Record<string, string>; dark: Record<string, str
 }
 
 const AA = 4.5;
+/** 大字号（≥24px 常规 / ≥18.66px 粗体）的 WCAG AA 阈值，404 的巨型数字按这一档 */
+const AA_LARGE = 3;
 
 describe('配色对比度不变量', () => {
   const { light, dark } = readThemes();
@@ -350,6 +352,24 @@ describe('自定义属性引用不能指向不存在的令牌', () => {
       const css = readFileSync(file, 'utf-8');
       for (const m of css.matchAll(/(--[\w-]+)\s*:\s*[^;]+;/g)) out.add(m[1]);
     }
+    // 运行时由脚本写入的自定义属性（例如 src/scripts/card-glow.js 的
+    // el.style.setProperty('--mx', …)）：源码里不是 `--x: value;` 形式，
+    // 但确实是已定义、会被 CSS 消费的令牌，同样算「有定义」。
+    for (const file of collectScriptFiles(SRC_ROOT)) {
+      const js = readFileSync(file, 'utf-8');
+      for (const m of js.matchAll(/setProperty\(\s*['"](--[\w-]+)['"]/g)) out.add(m[1]);
+    }
+    return out;
+  }
+
+  /** 递归收集 src 下可能给元素写内联自定义属性的脚本文件 */
+  function collectScriptFiles(dir: string): string[] {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...collectScriptFiles(full));
+      else if (/\.(?:js|ts|mjs)$/.test(entry.name) && !entry.name.endsWith('.test.ts')) out.push(full);
+    }
     return out;
   }
 
@@ -370,7 +390,7 @@ describe('自定义属性引用不能指向不存在的令牌', () => {
   ]);
 
   it('自检：应扫到已知存在的令牌、扫不到瞎编的令牌，否则下面的断言是空头支票', () => {
-    for (const known of ['--link', '--card', '--brand', '--waline-theme-color', '--waline-white', '--i']) {
+    for (const known of ['--link', '--card', '--brand', '--waline-theme-color', '--waline-white', '--i', '--mx', '--my']) {
       expect(defined.has(known), `自检：应识别出已定义的 ${known}`).toBe(true);
     }
     expect(
@@ -379,21 +399,159 @@ describe('自定义属性引用不能指向不存在的令牌', () => {
     ).toBe(false);
   });
 
-  it('每个 var(--x) 引用的自定义属性都能在 src 下找到定义（本站令牌或第三方局部定义均可）', () => {
+  it('每个 var(--x) 引用的自定义属性都能在 src 下找到定义（本站令牌或第三方局部定义均可；带 fallback 的同样要求存在）', () => {
     for (const file of files) {
       const css = readFileSync(file, 'utf-8');
-      for (const m of css.matchAll(/var\(\s*(--[\w-]+)\s*(,[^)]*)?\)/g)) {
-        const [, token, fallback] = m;
-        // 带回退值的引用即使目标不存在也不会静默失效——fallback 就是显式声明的兜底行为，
-        // 不属于本条要拦的「悄悄失效」，例如 motion.css 的 var(--i, 0)。
-        if (fallback) continue;
-        if (externallyDefined.has(token)) continue;
+      for (const token of undefinedVarRefs(css)) {
         expect(
           defined.has(token),
           `${relative(SRC_ROOT, file)} 引用了 var(${token})，但这个自定义属性在 src 下找不到任何定义，` +
             `多半是拼写错误。CSS 对此不会报错，只会让消费它的声明静默失效、退回各自的默认值——` +
-            `Waline 的三个前景变量一旦这样退回默认值，就是 FINDING 1 修复之前的低对比度状态。`
+            `Waline 的三个前景变量一旦这样退回默认值，就是 FINDING 1 修复之前的低对比度状态。` +
+            `（写 fallback 也一样：fallback 只保证不静默失效，拼错的令牌名照样会用错回退值）`
         ).toBe(true);
+      }
+    }
+  });
+
+  /**
+   * 扫一段样式文本，返回其中「未定义的令牌引用」（var( 后的第一个参数）。
+   * 带 fallback 的 var(--x, …) 同样要求 --x 已定义：fallback 只能兜住「变量没值」，
+   * 兜不住拼错的令牌名——未定义就是未定义，回退值往往不是本来想要的观感。
+   */
+  function undefinedVarRefs(css: string): string[] {
+    const missing: string[] = [];
+    for (const m of css.matchAll(/var\(\s*(--[\w-]+)/g)) {
+      const token = m[1];
+      if (externallyDefined.has(token)) continue;
+      if (!defined.has(token)) missing.push(token);
+    }
+    return missing;
+  }
+
+  it('自检：带 fallback 的 var() 引用指向不存在的令牌时必须判失败', () => {
+    expect(undefinedVarRefs('.friend-card a { background: var(--no-such-token, red); }')).toEqual([
+      '--no-such-token',
+    ]);
+    // fallback 里再套一个未定义令牌也要抓到（嵌套 var() 不能漏）
+    expect(undefinedVarRefs('.x { background: var(--no-such-token, var(--also-missing)); }')).toEqual([
+      '--no-such-token',
+      '--also-missing',
+    ]);
+    // 已定义的令牌带不带 fallback 都不该被误报；externallyDefined（--shiki-*）同样放行
+    expect(undefinedVarRefs('.x { background: var(--card); box-shadow: var(--shadow, none); }')).toEqual([]);
+    expect(undefinedVarRefs('.x { color: var(--shiki-dark, #000); }')).toEqual([]);
+  });
+});
+
+describe('background-clip: text 的大号渐变字对比度（404 巨型数字）', () => {
+  // 为什么单独一条：上面「--brand 不得当 color:」那条只扫 `color: var(--brand)`，
+  // 而 background-clip: text 的写法把渐变颜色放进 background / background-image，
+  // 文字本身是 color: transparent——--brand（亮 2.14:1）就这样漏过守卫。
+  // 口径：扫出含 background-clip: text（含 -webkit- 前缀）的规则块，取块内
+  // background / background-image 里所有 var(--x) 令牌，对亮/暗两套的 --bg 逐个断言 ≥ AA_LARGE。
+  const { light, dark } = readThemes();
+
+  /** 找出样式文本里所有含 background-clip: text 的规则块（同一块被 -webkit- 与标准写法各命中一次，按 { 去重） */
+  function findClipTextBlocks(css: string): Array<{ selector: string; body: string }> {
+    const blocks: Array<{ selector: string; body: string }> = [];
+    const seen = new Set<number>();
+    for (const m of css.matchAll(/background-clip\s*:\s*text/gi)) {
+      const idx = m.index!;
+      const open = css.lastIndexOf('{', idx);
+      if (open === -1 || seen.has(open)) continue;
+      seen.add(open);
+      const close = css.indexOf('}', idx);
+      if (close === -1) continue;
+      const prevBrace = Math.max(css.lastIndexOf('{', open - 1), css.lastIndexOf('}', open - 1));
+      const selector = css
+        .slice(prevBrace + 1, open)
+        .trim()
+        .split('\n')
+        .pop()!
+        .trim();
+      blocks.push({ selector, body: css.slice(open + 1, close) });
+    }
+    return blocks;
+  }
+
+  /** 取规则块里 background / background-image 声明中所有 var(--x) 的令牌名 */
+  function clipTextTokens(body: string): string[] {
+    const tokens: string[] = [];
+    for (const decl of body.matchAll(/background(?:-image)?\s*:\s*([^;]+)/gi)) {
+      for (const v of decl[1].matchAll(/var\(\s*(--[\w-]+)/g)) tokens.push(v[1]);
+    }
+    return tokens;
+  }
+
+  it(`src 下所有 background-clip: text 规则：渐变里的每个令牌对 --bg 亮暗都 ≥ ${AA_LARGE}:1`, () => {
+    const files = collectStyleFiles(SRC_ROOT);
+    expect(files.length, '应能在 src 下找到样式文件').toBeGreaterThan(0);
+    let checkedBlocks = 0;
+    for (const file of files) {
+      const css = readFileSync(file, 'utf-8');
+      for (const { selector, body } of findClipTextBlocks(css)) {
+        checkedBlocks++;
+        const tokens = clipTextTokens(body);
+        expect(
+          tokens.length,
+          `${relative(SRC_ROOT, file)} ${selector} 的 background-clip: text 里没找到 var(--x) 颜色令牌，守卫无从校验`
+        ).toBeGreaterThan(0);
+        for (const [themeName, table] of [
+          ['亮色', light],
+          ['暗色', dark],
+        ] as const) {
+          for (const token of tokens) {
+            expect(table[token], `${themeName}缺少 ${token}`).toBeTruthy();
+            const ratio = contrastRatio(table[token], table['--bg']);
+            expect(
+              ratio,
+              `${relative(SRC_ROOT, file)} ${selector} 用了 ${token}：${themeName}对 --bg 只有 ${ratio.toFixed(2)}:1，` +
+                `低于大字号 ${AA_LARGE}:1。background-clip: text 的渐变颜色同样是文字前景色，请用 --link / --text 等文字角色令牌。`
+            ).toBeGreaterThanOrEqual(AA_LARGE);
+          }
+        }
+      }
+    }
+    expect(checkedBlocks, '自检：应至少扫到一处 background-clip: text（当前是 404.astro 的 .code）').toBeGreaterThan(0);
+  });
+
+  it('自检：修前的 404 写法（--brand → --brand-strong）被判不达标，--link / --text 通过', () => {
+    const legacy = `.code {
+      background: linear-gradient(135deg, var(--brand), var(--brand-strong));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }`;
+    const legacyBlocks = findClipTextBlocks(legacy);
+    expect(legacyBlocks, '同一块被 -webkit- 与标准写法各命中一次，应按 { 去重成 1 块').toHaveLength(1);
+    const legacyTokens = clipTextTokens(legacyBlocks[0].body);
+    expect(legacyTokens).toEqual(['--brand', '--brand-strong']);
+    expect(legacyTokens.length, '两个前缀写法不应让令牌重复计入').toBe(2);
+    for (const token of legacyTokens) {
+      const ratio = contrastRatio(light[token], light['--bg']);
+      expect(ratio, `自检：亮色 ${token} 对 --bg = ${ratio}:1 应低于大字号阈值 ${AA_LARGE}`).toBeLessThan(
+        AA_LARGE
+      );
+    }
+
+    const fixed = `.code {
+      background: linear-gradient(135deg, var(--link), var(--text));
+      -webkit-background-clip: text;
+      background-clip: text;
+    }`;
+    const fixedTokens = clipTextTokens(findClipTextBlocks(fixed)[0].body);
+    expect(fixedTokens).toEqual(['--link', '--text']);
+    for (const [themeName, table] of [
+      ['亮色', light],
+      ['暗色', dark],
+    ] as const) {
+      for (const token of fixedTokens) {
+        const ratio = contrastRatio(table[token], table['--bg']);
+        expect(
+          ratio,
+          `自检：${themeName} ${token} 对 --bg = ${ratio}:1 应 ≥ ${AA_LARGE}`
+        ).toBeGreaterThanOrEqual(AA_LARGE);
       }
     }
   });

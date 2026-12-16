@@ -2,18 +2,6 @@
 // 左下角桌宠：Live2D 看板娘 / KuroCat 打字猫 二选一，切换器切换，选择存 localStorage。
 // 两个引擎都按需加载：选到谁、且没被收起时才下载对应资源。
 // 注意：loadlive2d 直接对容器元素调 getContext，所以容器必须是 <canvas> 而不是 div。
-const MODELS = [
-  { id: 'koharu',  label: '小春' },
-  { id: 'shizuku', label: '雫' },
-  { id: 'miku',    label: '初音' },
-  { id: 'z16',     label: 'Z16' },
-  { id: 'haruto',  label: '春人' },
-  { id: 'tororo',  label: '虎纹' },
-  { id: 'izumi',   label: '泉' },
-  { id: 'tsumiki', label: '积木' },
-  { id: 'nico',    label: 'Nico' },
-  { id: 'chitose', label: '千岁' },
-];
 ---
 <div id="pet-widget" class="pet-widget" data-pet="live2d" data-mode="2d">
   <canvas id="live2d-container" class="model-stage" width="300" height="400"></canvas>
@@ -40,6 +28,7 @@ const MODELS = [
   const KEY_SKIN = 'kanban-skin';
   const KEY_KURO_SKIN = 'kuro-skin';       // 打字猫当前皮肤 id
   const KEY_SOUND = 'kuro-sound';
+  // 桌宠模型清单只此一份，加模型改这里
   const MODELS = ['koharu', 'shizuku', 'miku', 'z16', 'haruto', 'tororo', 'izumi', 'tsumiki', 'nico', 'chitose'];
   const CDN = (m: string) => 'https://cdn.jsdelivr.net/npm/live2d-widget-model-' + m + '@1.0.5/assets/' + m + '.model.json';
 

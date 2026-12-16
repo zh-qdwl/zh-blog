@@ -16,6 +16,7 @@
 
 - `npm test`（Vitest 纯 TS 单测，`src/**/*.test.ts`）
 - `npm run build`（Astro 构建通过）
+- `npm run check`（`astro check` 类型检查，0 error）
 - `npm run dev` + 浏览器看改到的路由
 - 环境字段写「本机」
 

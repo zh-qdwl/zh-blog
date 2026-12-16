@@ -423,14 +423,25 @@ main.has-hero > .page {
 }
 
 /* ===== 手机端专项优化（375~640px）：触控目标、阅读体验、间距收紧 =====
-   说明：tag/category 在桌面上 24px 高很精致，但指尖点按需要约 40px；
+   说明：≤640px 下命中区最小 40×40 CSS px（ISSUE-001 / A7）：
+   - .icon-btn：40×40（桌面 36×36）
+   - .tag 胶囊：min-height 40px + inline-flex 居中（桌面 24px 高）
+   - 纯文字分类链接 .category 不是胶囊，不加 chip 内边距（A2）
    窄屏留给代码块的宽度只有 ~343px，字号降一档让常见行尽量不折行。 */
 @media (max-width: 640px) {
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
   .tag,
-  .category,
   .post-meta a {
     padding: 5px 12px;
     font-size: 0.85rem;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
   }
   .post-meta {
     gap: 6px 10px;

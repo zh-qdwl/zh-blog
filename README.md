@@ -8,6 +8,7 @@
 npm install      # 安装依赖（只需第一次）
 npm run dev      # 启动本地预览，打开 http://localhost:4321
 npm run build    # 生成静态站点到 dist/
+npm run check    # Astro / TypeScript 类型检查（astro check）
 npm run preview  # 预览构建结果
 npm test         # 运行单元测试（纯数据层 lib/、样式变量 tokens.css 等）
 ```
@@ -27,10 +28,14 @@ src/
 ├── lib/                # 数据层：读取/排序/分组文章供页面和搜索索引复用，
                         # 也含 contrast.ts（配色对比度计算）、comments.ts
                         #（评论线路径归一化 + 评论配置必填字段校验）这类纯函数
+├── scripts/            # 客户端交互小脚本（卡片光晕、加载点、划词小花）
+├── vendor/             # 第三方引擎（kurocat 桌宠，含 LICENSE）
 ├── pages/              # 路由页面，见下方「页面路由」
 └── styles/             # tokens（配色变量）/ base（重置与排版）/ layout（网格与断点）
                         # / motion（入场动效）/ comments（三方评论 widget 的外观映射）
                         # global.css 只是汇总引入以上五个文件
+docs/                 # 流程文档（需求 / 设计 / 视觉规范 / 方案 / 测试 / issue）与项目说明
+my-blog-dev-team/     # 研发团队项目层：项目卡、角色补充、硬约束
 public/               # 静态资源（favicon、首页整屏 Hero 的底图等）
 astro.config.mjs      # 站点地址 site、集成配置
 ```
@@ -40,8 +45,10 @@ astro.config.mjs      # 站点地址 site、集成配置
 - `/`、`/blog`、`/blog/[slug]` —— 首页、文章列表、文章详情
 - `/tags`、`/tags/[tag]` —— 标签总览、单个标签下的文章
 - `/categories`、`/categories/[category]` —— 分类总览、单个分类下的文章
+- `/series`、`/series/[series]` —— 系列总览、单个系列下的文章
 - `/archive` —— 按年份归档
 - `/guestbook` —— 留言（评论系统见下方「打开留言功能」）
+- `/friends` —— 友链
 - `/about` —— 关于
 - `/rss.xml`、`/search.json` —— RSS 订阅、站内搜索用的数据接口
 - `/404` —— 404 页
@@ -58,9 +65,9 @@ astro.config.mjs      # 站点地址 site、集成配置
 
 | provider | 说明 |
 |---|---|
-| `'none'`（当前） | 渲染一张「发邮件 / 开 Issue」的静态卡片，不需要任何后端 |
+| `'none'` | 渲染一张「发邮件 / 开 Issue」的静态卡片，不需要任何后端（零后端静态卡档） |
 | `'giscus'` | GitHub Discussions。零后端，但访客必须有 GitHub 账号 |
-| `'twikoo'` | 需自建后端。推荐 Cloudflare Workers + D1，步骤见 `docs/comments-backend.md` |
+| `'twikoo'`（当前） | 需自建后端。推荐 Cloudflare Workers + D1，步骤见 `docs/comments-backend.md`；当前 `envId` 已配好 |
 | `'waline'` | 需自建后端。作为 Twikoo 换肤不理想时的退路 |
 
 改 `provider` 一行就切换，对应那组配置填上即可——`npm test` 会检查启用的那档

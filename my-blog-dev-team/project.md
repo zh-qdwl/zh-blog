@@ -13,7 +13,7 @@
 - 平台是 **GitHub** `zh-qdwl/zh-blog`，不是 Gitee：`$DEV_TEAM_DIR/scripts/pr-digest.py` 只认 Gitee API，主 PR 评论用 `gh pr view <n> --comments` 看。
 - 部署：Cloudflare Pages 跟着 `master` 自动构建上线 —— 推了 `master` 就等于发布，所以 AI 永不 push 主线。
 - **单仓、没有从仓**：没有主从 PR 配对；`涉及` 一律写 `[my-blog]`。
-- 技术栈：Astro 5 + TypeScript；`npm test` 跑 Vitest 纯 TS 单测（`src/**/*.test.ts`），`npm run build` 产出 `dist/`。
+- 技术栈：Astro 5 + TypeScript；`npm test` 跑 Vitest 纯 TS 单测（`src/**/*.test.ts`），`npm run build` 产出 `dist/`，`npm run check` 跑 `astro check` 类型检查。
 
 ## 人
 
@@ -30,7 +30,8 @@
 
 1. `npm test` —— Vitest 单测（纯 TS 数据层：`src/lib/`、tokens 等）。
 2. `npm run build` —— Astro 构建进 `dist/`，构建过 = 页面能出。
-3. `npm run dev` —— 本地起 http://localhost:4321 看页面（需要肉眼看效果的项）。
+3. `npm run check` —— `astro check` 类型检查，0 error。
+4. `npm run dev` —— 本地起 http://localhost:4321 看页面（需要肉眼看效果的项）。
 
 ## 东西在哪
 
@@ -48,6 +49,6 @@
 ## 本项目追加的几条
 
 1. **单仓项目**：`涉及` 写 `[my-blog]`；没有跨仓契约和主从 PR。
-2. **改动都要在本机跑过 `npm test` 和 `npm run build`** 才算过 —— 没有环境部署这一步。
+2. **改动都要在本机跑过 `npm test`、`npm run build` 和 `npm run check`** 才算过 —— 没有环境部署这一步。
 3. **`docs/superpowers/` 是旧工作流归档，只读**，不再往里写；新流程文档进六个目录。
 4. 站点上线就是 `master` 合入（Cloudflare Pages 自动构建），所以合入那一下由负责人点。

@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import {
   AUTHOR,
   AUTHOR_ROLE,
@@ -10,10 +12,16 @@ import {
   HERO_TAGLINES,
   MINI_PROGRAM,
   NAV_LINKS,
+  SOCIAL,
 } from './consts';
 import { NAV_ICONS } from './lib/nav-icons';
 import { missingCommentFields } from './lib/comments';
-import { SOCIAL_LINKS, isExternalHref } from './lib/social';
+import {
+  SOCIAL_LINKS,
+  isExternalHref,
+  buildSocialLinks,
+  filterSocialLinks,
+} from './lib/social';
 
 describe('首页整屏 Hero 的配置', () => {
   it('HERO_TAGLINES 不为空，且没有空串', () => {
@@ -165,5 +173,66 @@ describe('社交链接单一数据源', () => {
     expect(isExternalHref('http://example.com')).toBe(true);
     expect(isExternalHref('mailto:a@b.c')).toBe(false);
     expect(isExternalHref('/rss.xml')).toBe(false);
+  });
+
+  it('SOCIAL_LINKS 从 consts.SOCIAL 派生：github / email(mailto:) / rss 与配置一致', () => {
+    const byKey = new Map(SOCIAL_LINKS.map((l) => [l.key, l]));
+    expect(byKey.get('github')?.href).toBe(SOCIAL.github);
+    expect(byKey.get('email')?.href).toBe(`mailto:${SOCIAL.email}`);
+    expect(byKey.get('rss')?.href).toBe(SOCIAL.rss);
+  });
+
+  it('buildSocialLinks：新填的 gitee 出现，留空的 juejin 被滤掉', () => {
+    const derived = filterSocialLinks(
+      buildSocialLinks({
+        github: 'https://github.com/example',
+        gitee: 'https://gitee.com/example',
+        juejin: '',
+        csdn: '',
+        email: 'someone@example.com',
+        rss: '/rss.xml',
+      })
+    );
+    const keys = derived.map((l) => l.key);
+    expect(keys).toContain('gitee');
+    expect(keys).not.toContain('juejin');
+    expect(derived.find((l) => l.key === 'email')?.href).toBe('mailto:someone@example.com');
+  });
+});
+
+describe('文章页壁纸走 consts.HERO_IMAGE 单一来源', () => {
+  const SRC_ROOT = import.meta.dirname;
+
+  function collectAstroFiles(dir: string): string[] {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...collectAstroFiles(full));
+      else if (entry.name.endsWith('.astro')) out.push(full);
+    }
+    return out;
+  }
+
+  /** 组件里是否把 HERO_IMAGE 的路径字面值直接写死了（应改成引用常量） */
+  function hasHeroImageLiteral(text: string): boolean {
+    return text.includes(HERO_IMAGE);
+  }
+
+  it('自检：写死字面值的示例能检出，只引用 HERO_IMAGE 常量的示例不误报', () => {
+    expect(hasHeroImageLiteral(`background: url('${HERO_IMAGE}') center / cover;`)).toBe(true);
+    expect(
+      hasHeroImageLiteral('style={`--article-wallpaper:url(\'${HERO_IMAGE}\');`}')
+    ).toBe(false);
+  });
+
+  it('src/**/*.astro 里不得出现 HERO_IMAGE 的路径字面值（壁纸只能从 consts 注入）', () => {
+    const files = collectAstroFiles(SRC_ROOT);
+    expect(files.length, '应能在 src 下找到 .astro 文件').toBeGreaterThan(0);
+    for (const file of files) {
+      expect(
+        hasHeroImageLiteral(readFileSync(file, 'utf-8')),
+        `${relative(SRC_ROOT, file)} 写死了 ${HERO_IMAGE}，请改用 consts 的 HERO_IMAGE 常量`
+      ).toBe(false);
+    }
   });
 });
