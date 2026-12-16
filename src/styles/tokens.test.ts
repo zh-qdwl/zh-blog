@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { composite, contrastRatio, parseColor } from '../lib/contrast';
+import { composite, contrastRatio, parseColor, relativeLuminance, type Rgba } from '../lib/contrast';
 
 const __dirname = import.meta.dirname;
 const SRC_ROOT = join(__dirname, '..');
@@ -179,6 +179,204 @@ describe('整屏 Hero 的遮罩合同', () => {
         expect(tokens[role], `${name} 缺少 ${role}`).toBeTruthy();
       }
     }
+  });
+
+  // ===== 暗色主题 × 浅色底图：压暗层（tint）与文案底托（ISSUE-002 · S2）=====
+  // 设计师定稿口径：tint = rgba(11, 18, 32, 0.60) × multiply；底托 = --hero-halo 68% / blur 4px；
+  // 两者都只在 data-theme='dark' × data-hero-tone='light' 下显示（亮色主题零可见变化）。
+  const HERO_WRAP_ALPHA = 0.68; // 来源：Hero.astro .hero-type-wrap::before 的 color-mix(… 68%, transparent)，同值同步
+  const DARK_THEME_RE = /:root\[data-theme='dark'\]\s*\{([^}]+)\}/;
+  const LIGHT_TONE_RE = /:root\[data-hero-tone='light'\]\s*\{([^}]+)\}/;
+
+  /** multiply 混合（带 alpha）：C = Cb*(1-a) + a*(Cb*Cs/255)，逐通道四舍五入 */
+  function tintMultiply(base: Rgba, tint: Rgba): Rgba {
+    const ch = (cb: number, cs: number) => Math.round(cb * (1 - tint.a) + tint.a * ((cb * cs) / 255));
+    return { r: ch(base.r, tint.r), g: ch(base.g, tint.g), b: ch(base.b, tint.b), a: 1 };
+  }
+
+  it('① 暗色主题的 tint 令牌与压暗幅度：multiply × rgba(11,18,32,0.60)，纯白底图压暗后相对亮度 ≤ 0.35', () => {
+    const darkMatch = css.match(DARK_THEME_RE);
+    expect(darkMatch, "tokens.css 应包含 :root[data-theme='dark'] 块").not.toBeNull();
+    const dark = parseBlock(darkMatch![1]);
+    expect(dark['--hero-image-tint'], '暗色块应声明 --hero-image-tint').toBeTruthy();
+    expect(dark['--hero-image-blend'], '暗色块应声明 --hero-image-blend').toBeTruthy();
+    expect(dark['--hero-image-blend'].trim(), 'blend 应为 multiply（压暗类）').toBe('multiply');
+
+    const tint = parseColor(dark['--hero-image-tint']);
+    // tint 的 RGB 必须等于暗色 --bg（#0b1220 → rgb(11,18,32)），防止两处各自漂移
+    const bg = parseColor(dark['--bg']);
+    expect([tint.r, tint.g, tint.b], 'tint 的 RGB 应等于暗色 --bg').toEqual([bg.r, bg.g, bg.b]);
+    // 设计师定稿 alpha = 0.60（可接受区间 0.56–0.64）
+    expect(tint.a, 'tint alpha 应在设计师口径 0.56–0.64 区间').toBeGreaterThanOrEqual(0.56);
+    expect(tint.a).toBeLessThanOrEqual(0.64);
+
+    // 纯白（最坏亮图）× tint → rgb(109,113,121) / 相对亮度 0.164
+    const blended = tintMultiply(parseColor('#ffffff'), tint);
+    expect([blended.r, blended.g, blended.b], '纯白经 tint 后应为 rgb(109,113,121)').toEqual([109, 113, 121]);
+    const lum = relativeLuminance(blended);
+    expect(lum, `纯白底图压暗后相对亮度 ${lum.toFixed(3)} 应 ≤ 0.35`).toBeLessThanOrEqual(0.35);
+    expect(lum, '默认 tint 实测 0.164').toBeCloseTo(0.164, 2);
+    expect(contrastRatio(blended, bg), '压暗后的最亮底对暗色 --bg 应为 3.82:1').toBeCloseTo(3.82, 2);
+
+    // 自检：α=0（没有 tint）时纯白亮度回到 1.0，必须被 0.35 阈值判不达标——证明断言不是空头支票
+    const noTint = tintMultiply(parseColor('#ffffff'), { ...tint, a: 0 });
+    expect(relativeLuminance(noTint), '自检：无 tint 时纯白相对亮度应为 1.0').toBeCloseTo(1, 2);
+    expect(relativeLuminance(noTint), '自检：无 tint 时必须判不达标（> 0.35）').toBeGreaterThan(0.35);
+  });
+
+  it('② 暗色 × 浅底图：文案底托（--hero-halo 68%）叠在 tint 后的两种极端底图上仍 ≥ 4.5:1', () => {
+    // 底托只在 data-theme='dark' × data-hero-tone='light' 显示 → 只对浅底图那套的深墨字断言。
+    const dark = parseBlock(css.match(DARK_THEME_RE)![1]);
+    const lightTone = parseBlock(css.match(LIGHT_TONE_RE)![1]);
+    const tint = parseColor(dark['--hero-image-tint']);
+    const halo = parseColor(lightTone['--hero-halo']);
+    const ink = lightTone['--hero-ink'];
+
+    // 两种极端原图经 tint：纯白 → rgb(109,113,121)；纯黑 → 仍黑
+    const bases: Array<[string, Rgba, number]> = [
+      ['纯白经 tint', tintMultiply(parseColor('#ffffff'), tint), 11.76],
+      ['纯黑', parseColor('#000000'), 7.94],
+    ];
+    for (const [label, base, expected] of bases) {
+      const wrap = composite({ ...halo, a: halo.a * HERO_WRAP_ALPHA }, base);
+      const ratio = contrastRatio(ink, wrap);
+      expect(ratio, `浅底图 --hero-ink 对「68% 底托 + ${label}」= ${ratio}:1`).toBeGreaterThanOrEqual(AA);
+      expect(ratio, `${label} 的实测对比度应为 ${expected}`).toBeCloseTo(expected, 2);
+    }
+    // 底托合成结果核对：纯黑 → rgb(173,173,173)，纯白经 tint → rgb(208,210,212)
+    const overBlack = composite({ ...halo, a: halo.a * HERO_WRAP_ALPHA }, parseColor('#000000'));
+    expect([overBlack.r, overBlack.g, overBlack.b]).toEqual([173, 173, 173]);
+    const overTintedWhite = composite({ ...halo, a: halo.a * HERO_WRAP_ALPHA }, bases[0][1]);
+    expect([overTintedWhite.r, overTintedWhite.g, overTintedWhite.b]).toEqual([208, 210, 212]);
+
+    // 自检：去掉底托（α=0）时最坏纯黑底只有 1.18:1，必须判不达标
+    const bare = contrastRatio(ink, parseColor('#000000'));
+    expect(bare, '自检：无底托时深墨字压纯黑底应为 1.18:1').toBeCloseTo(1.18, 2);
+    expect(bare, '自检：无底托时必须判不达标（< 4.5:1）').toBeLessThan(AA);
+  });
+
+  it('③ 暗色主题的首帧兜底：--hero-fallback 色标亮度 < 0.1，且暗色块位于浅底图块之后（级联覆盖成立）', () => {
+    const darkMatch = css.match(DARK_THEME_RE);
+    const lightMatch = css.match(LIGHT_TONE_RE);
+    expect(darkMatch && lightMatch, 'tokens.css 应同时包含暗色主题块与浅底图块').not.toBeNull();
+    expect(darkMatch!.index!, "暗色块应在 :root[data-hero-tone='light'] 块之后").toBeGreaterThan(lightMatch!.index!);
+
+    const dark = parseBlock(darkMatch![1]);
+    const fallback = dark['--hero-fallback'];
+    expect(fallback, '暗色块应声明 --hero-fallback').toBeTruthy();
+    const stops = fallback.match(/#[0-9a-fA-F]{6}/g) ?? [];
+    expect(stops.length, '--hero-fallback 应至少有两个 #rrggbb 色标').toBeGreaterThanOrEqual(2);
+    for (const c of stops) {
+      const lum = relativeLuminance(parseColor(c));
+      expect(lum, `暗色 --hero-fallback 色标 ${c} 相对亮度 ${lum.toFixed(3)} 应 < 0.1`).toBeLessThan(0.1);
+    }
+    // 亮色主题的 fallback 仍是原浅色渐变（不被改掉）
+    const lightFallback = parseBlock(lightMatch![1])['--hero-fallback'];
+    expect(lightFallback, '浅底图块应声明 --hero-fallback').toBeTruthy();
+    // 自检：原浅色兜底色标亮度 ≥ 0.1，必须被「< 0.1」判不达标——证明阈值真的能区分明暗兜底
+    const lightStops = lightFallback.match(/#[0-9a-fA-F]{6}/g) ?? [];
+    expect(lightStops.length).toBeGreaterThanOrEqual(2);
+    for (const c of lightStops) {
+      expect(relativeLuminance(parseColor(c)), `自检：浅色兜底色标 ${c} 应判过亮（≥ 0.1）`).toBeGreaterThanOrEqual(0.1);
+    }
+  });
+
+  it("④ tint 与底托都只在 data-theme=dark × data-hero-tone=light 生效（源扫描 Hero.astro）", () => {
+    const hero = readFileSync(join(SRC_ROOT, 'components', 'Hero.astro'), 'utf-8');
+
+    // 模板层序：img → hero-tint（aria-hidden）→ hero-scrim
+    const imgAt = hero.search(/<img\b[^>]*class="hero-img"/);
+    const tintAt = hero.search(/<div\b[^>]*class="hero-tint"/);
+    const scrimAt = hero.search(/<div\b[^>]*class="hero-scrim"/);
+    expect(imgAt, '模板应有 .hero-img').toBeGreaterThanOrEqual(0);
+    expect(tintAt, '模板应有 .hero-tint 节点').toBeGreaterThan(imgAt);
+    expect(scrimAt, '模板应有 .hero-scrim 节点').toBeGreaterThan(tintAt);
+    const tintTag = hero.slice(tintAt, hero.indexOf('>', tintAt) + 1);
+    expect(tintTag, 'hero-tint 节点应带 aria-hidden="true"').toContain('aria-hidden="true"');
+
+    const styleRaw = (hero.match(/<style>([\s\S]*?)<\/style>/) ?? [])[1] ?? '';
+    expect(styleRaw, 'Hero.astro 应有 <style>').not.toBe('');
+    // 注释不参与规则解析（否则紧挨规则的注释会被并进选择器文本）
+    const style = styleRaw.replace(/\/\*[\s\S]*?\*\//g, '');
+
+    // 不给 LCP 图加 filter
+    const imgBody = (style.match(/\.hero-img\s*\{([^}]*)\}/) ?? [])[1] ?? '';
+    expect(imgBody, '.hero-img 规则应有内容').not.toBe('');
+    expect(imgBody, '.hero-img 不应加 filter（会碰 LCP 图解码渲染路径）').not.toMatch(/filter\s*:/);
+    expect(style, '.hero-tint 规则应含 pointer-events: none').toMatch(/pointer-events\s*:\s*none/);
+
+    // 规则表：selector → body
+    const rules = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map(([, sel, body]) => ({ sel: sel.trim(), body }))
+      .filter((r) => !r.sel.startsWith('@'));
+    const isDarkLight = (sel: string) => sel.includes("data-theme='dark'") && sel.includes("data-hero-tone='light'");
+    const hasDisplay = (body: string) => /display\s*:/.test(body);
+
+    // .hero-tint：基础 display:none，限定规则 display:block 并引用两枚 tint 令牌
+    const tintBase = rules.find((r) => /^\.hero-tint$/.test(r.sel) && hasDisplay(r.body));
+    expect(tintBase, '.hero-tint 应有带 display 的基础规则').toBeTruthy();
+    expect(tintBase!.body, '.hero-tint 基础规则应为 display:none').toMatch(/display\s*:\s*none/);
+    const tintShow = rules.filter((r) => r.sel.includes('.hero-tint') && r !== tintBase && hasDisplay(r.body));
+    expect(tintShow.length, '.hero-tint 应有一条展开规则').toBeGreaterThan(0);
+    for (const r of tintShow) {
+      expect(isDarkLight(r.sel), `.hero-tint 的展开规则必须同时限定 dark 与 light-tone：${r.sel}`).toBe(true);
+      expect(r.body, '.hero-tint 展开规则应为 display:block').toMatch(/display\s*:\s*block/);
+    }
+    expect(tintShow.some((r) => r.body.includes('var(--hero-image-tint)')), '展开规则应引用 var(--hero-image-tint)').toBe(true);
+    expect(tintShow.some((r) => r.body.includes('var(--hero-image-blend)')), '展开规则应引用 var(--hero-image-blend)').toBe(true);
+
+    // 底托 .hero-type-wrap::before：基础 display:none，只有 dark×light 限定规则显示
+    const wrapDisplayRules = rules.filter((r) => /^\.hero-type-wrap::before$/.test(r.sel) && hasDisplay(r.body));
+    expect(wrapDisplayRules.length, '底托应有带 display 的基础规则（及其限定展开规则）').toBeGreaterThan(0);
+    const wrapBase = wrapDisplayRules.find((r) => /display\s*:\s*none/.test(r.body));
+    expect(wrapBase, '底托基础规则应为 display:none').toBeTruthy();
+    for (const r of wrapDisplayRules) {
+      if (r === wrapBase) continue;
+      expect(isDarkLight(r.sel), `底托的显示规则必须同时限定 dark 与 light-tone：${r.sel}`).toBe(true);
+      expect(r.body, '底托限定规则应为 display:block').toMatch(/display\s*:\s*block/);
+    }
+
+    // 68% 与测试常量同值同步（来源 Hero.astro 的 color-mix）
+    const mix = style.match(/color-mix\(in srgb,\s*var\(--hero-halo\)\s+(\d+)%,\s*transparent\)/);
+    expect(mix, '底托 color-mix 应使用 --hero-halo 百分比').not.toBeNull();
+    expect(Number(mix![1]) / 100, 'Hero.astro 底托百分比与 HERO_WRAP_ALPHA 必须同值').toBe(HERO_WRAP_ALPHA);
+
+    // 自检：下面两种违规写法必须被同一套规则判违规（证明断言不是空头支票）
+    const violationsOf = (sampleStyle: string): string[] => {
+      const bad: string[] = [];
+      const rs = [...sampleStyle.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
+      const b = rs.find((r) => /^\.hero-tint$/.test(r.sel));
+      if (!b || !/display\s*:\s*none/.test(b.body)) bad.push('hero-tint 基础规则没有 display:none');
+      for (const r of rs) {
+        if (r.sel.includes('.hero-tint') && r !== b && (!isDarkLight(r.sel) || !/display\s*:\s*block/.test(r.body))) {
+          bad.push(`hero-tint 展开规则不合法：${r.sel}`);
+        }
+      }
+      const w = rs.find((r) => /^\.hero-type-wrap::before$/.test(r.sel) && hasDisplay(r.body));
+      if (!w || !/display\s*:\s*none/.test(w.body)) bad.push('底托基础规则没有 display:none');
+      for (const r of rs) {
+        if (/^\.hero-type-wrap::before$/.test(r.sel) && hasDisplay(r.body) && r !== w && (!isDarkLight(r.sel) || !/display\s*:\s*block/.test(r.body))) {
+          bad.push(`底托显示规则不合法：${r.sel}`);
+        }
+      }
+      return bad;
+    };
+    // 违规写法 1：只写 data-theme='dark'、漏掉 data-hero-tone='light'
+    expect(
+      violationsOf(`
+        .hero-tint { display: none; }
+        :global(:root[data-theme='dark']) .hero-tint { display: block; background: var(--hero-image-tint); mix-blend-mode: var(--hero-image-blend); }
+      `),
+      "自检：漏掉 data-hero-tone='light' 的写法应判违规"
+    ).not.toEqual([]);
+    // 违规写法 2：底托在亮色也显示（基础规则缺 display:none）
+    expect(
+      violationsOf(`
+        .hero-type-wrap::before { content: ''; background: color-mix(in srgb, var(--hero-halo) 68%, transparent); }
+        :global(:root[data-theme='dark'][data-hero-tone='light']) .hero-type-wrap::before { display: block; }
+      `),
+      '自检：底托在亮色也显示（基础规则缺 display:none）应判违规'
+    ).not.toEqual([]);
   });
 });
 

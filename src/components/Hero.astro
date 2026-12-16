@@ -18,6 +18,9 @@ const firstLine = HERO_TAGLINES[0] ?? '';
     decoding="async"
     style={`object-position:${HERO_FOCUS}`}
   />
+  <!-- 深色主题下给浅色底图压一层深蓝（只在 data-theme='dark' × data-hero-tone='light' 显示，
+       亮色主题默认 display:none 零可见变化）。DOM 顺序即层序：压在图上、scrim 与文案之下。 -->
+  <div class="hero-tint" aria-hidden="true"></div>
   <div class="hero-scrim"></div>
 
   <div class="hero-body">
@@ -25,11 +28,11 @@ const firstLine = HERO_TAGLINES[0] ?? '';
          去掉它首页就一个 h1 都没有了（.section-title 是 <p>，文章卡是 <h3>），
          标题层级断裂，读屏用户也失去了「这是哪个站」的第一句话。 -->
     <h1 class="sr-only">{SITE_TITLE}</h1>
-    <p class="hero-type"><span
+    <p class="hero-type-wrap"><span class="hero-type"><span
         class="hero-type-text"
         data-taglines={JSON.stringify(HERO_TAGLINES)}>{firstLine}</span><span
         class="hero-caret"
-        aria-hidden="true"></span></p>
+        aria-hidden="true"></span></span></p>
   </div>
 
   <a class="hero-down" href="#content" aria-label="向下滚动，查看文章">
@@ -64,6 +67,22 @@ const firstLine = HERO_TAGLINES[0] ?? '';
     /* object-position 由 HERO_FOCUS 内联写入 */
   }
 
+  /* 深色主题下的底图调色层。只在 data-theme='dark' × data-hero-tone='light' 显示：
+     暗色主题只压浅底图（将来 HERO_TONE 换成 'dark' 不会把本来就暗的图二次压黑）；
+     亮色主题默认 display:none（不渲染、不参与混合，零可见变化）。
+     用独立层而不是给 img 加 filter：filter 会碰 LCP 图的解码渲染路径。 */
+  .hero-tint {
+    display: none;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  :global(:root[data-theme='dark'][data-hero-tone='light']) .hero-tint {
+    display: block;
+    background: var(--hero-image-tint);
+    mix-blend-mode: var(--hero-image-blend);
+  }
+
   /* 遮罩只剩上下两条边带，各罩一处必须可读的元素：
        ① 顶部实心带 —— 透明导航（高 60px，这里留到 72px，整条导航都在满 α 区内）
        ② 底部实心带 —— 向下箭头
@@ -89,6 +108,35 @@ const firstLine = HERO_TAGLINES[0] ?? '';
     text-align: center;
     /* fade-up 定义在 motion.css，是全站共用的入场语言 */
     animation: fade-up 0.7s var(--ease) both;
+  }
+
+  /* 文案底托：暗色 tint 压暗底图后，浅底图那套深墨字 --hero-ink 压在暗底上不够读，
+     用半透明 --hero-halo 底托把字下托成亮底（对比度由 tokens.test.ts 守着）。
+     负责人口径「亮色保持不变」，所以底托与 tint 同范围收紧：基础 display:none，
+     只在 data-theme='dark' × data-hero-tone='light' 显示（亮色主题不出现这层胶囊）。
+     伪元素按内容宽度收缩，贴着文字走，不会糊出一整条横幅。 */
+  .hero-type-wrap {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+  }
+  .hero-type-wrap::before {
+    content: '';
+    display: none;
+    position: absolute;
+    inset: -0.22em -0.55em;
+    border-radius: 999px;
+    /* 68% 与 tokens.test.ts 的 HERO_WRAP_ALPHA 同值同步 */
+    background: color-mix(in srgb, var(--hero-halo) 68%, transparent);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  :global(:root[data-theme='dark'][data-hero-tone='light']) .hero-type-wrap::before {
+    display: block;
+  }
+  .hero-type-wrap > .hero-type {
+    position: relative;
+    display: block;
   }
 
   /* 注意这里没有 .hero h1 的样式：站名是 .sr-only，给它写 margin/font-size
@@ -191,6 +239,10 @@ const firstLine = HERO_TAGLINES[0] ?? '';
       min-height: 3.6em;
       /* 字距在窄屏上会明显吃掉可用宽度，收一档 */
       letter-spacing: 0.08em;
+    }
+    .hero-type-wrap::before {
+      /* 窄屏底托比桌面略宽，两行文案也能完全兜住 */
+      inset: -0.18em -0.7em;
     }
     /* 中央椭圆去掉后，窄屏的遮罩和桌面完全一致，不再需要单独一套 */
   }
