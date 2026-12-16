@@ -105,4 +105,6 @@ astro.config.mjs      # 站点地址 site、集成配置
 
 ## 部署
 
-见随项目附带的《Cloudflare 部署教程》，或文章《把博客部署到 Cloudflare Pages》。
+站点部署在 Cloudflare Pages：合入 `master` 后自动构建并发布，生产地址 <https://blog.zhgyx.dpdns.org/>（也是线上验证地址，合入后在这里复核页面）。
+
+更多见随项目附带的《Cloudflare 部署教程》，或文章《把博客部署到 Cloudflare Pages》。
