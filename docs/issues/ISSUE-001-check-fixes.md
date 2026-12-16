@@ -1,7 +1,7 @@
 ---
 id: ISSUE-001
 title: 修复项目检查发现的缺陷（视觉 / 响应式 / 代码健康 / 文档）
-status: verified
+status: closed
 owner: leader-myblog-A班
 涉及: [my-blog]
 负责人: zhanghao
