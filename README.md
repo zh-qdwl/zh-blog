@@ -8,6 +8,7 @@
 npm install      # 安装依赖（只需第一次）
 npm run dev      # 启动本地预览，打开 http://localhost:4321
 npm run build    # 生成静态站点到 dist/
+npm run check    # Astro / TypeScript 类型检查（astro check）
 npm run preview  # 预览构建结果
 npm test         # 运行单元测试（纯数据层 lib/、样式变量 tokens.css 等）
 ```

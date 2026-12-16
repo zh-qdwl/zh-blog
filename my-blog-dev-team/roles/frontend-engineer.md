@@ -14,6 +14,7 @@
 ```bash
 npm test          # Vitest 单测
 npm run build     # Astro 构建（页面能出）
+npm run check     # Astro / TS 类型检查（astro check）
 npm run dev       # 本地看页面 http://localhost:4321
 ```
 
