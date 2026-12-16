@@ -6,7 +6,7 @@
 
 - **单测**：`npx vitest run` 跑 `src/**/*.test.ts`；数据层逻辑（`src/lib/`）必须能被单测覆盖。
 - **构建**：`npm run build` 必须过；页面能出是底线。
-- **页面**：起 `npm run dev`（http://localhost:4321），看改到的路由（README「页面路由」：`/`、`/blog`、`/blog/[slug]`、`/tags`、`/categories`、`/archive`、`/guestbook`、`/about`）。
+- **页面**：起 `npm run dev`（http://localhost:4321），看改到的路由（README「页面路由」：`/`、`/blog`、`/blog/[slug]`、`/tags`、`/tags/[tag]`、`/categories`、`/categories/[category]`、`/series`、`/series/[series]`、`/archive`、`/guestbook`、`/friends`、`/about`、`/rss.xml`、`/search.json`、`/404`）。
 - **对比度**：`src/styles/tokens.test.ts` / `contrast.test.ts` 守着明暗两套主题的对比度，改样式后别跳过。
 
 ## 报告
@@ -17,4 +17,4 @@
 ## 常见坑
 
 - `.astro` 组件没单测：页面改动要看 `npm run build` 输出 + 浏览器里实际页面，不能只凭 `npm test` 绿。
-- 评论四档 provider（`COMMENTS.provider`）：`none` 是默认，不接后端。
+- 评论四档 provider（`COMMENTS.provider`）：当前配置是 `twikoo`（`COMMENTS.provider = 'twikoo'`，`envId` 已配）；四档由 `COMMENTS.provider` 一行切换，`none` 是零后端静态卡档。
