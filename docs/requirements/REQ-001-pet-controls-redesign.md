@@ -1,7 +1,7 @@
 ---
 id: REQ-001
 title: 重新设计桌宠控制区：悬浮后在桌宠右侧展示
-status: draft
+status: closed
 owner: zhanghao
 涉及: [my-blog]
 负责人: zhanghao
