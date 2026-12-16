@@ -125,6 +125,14 @@
   --glass-bg: rgba(17, 26, 43, 0.58);
   --glass-border: rgba(255, 255, 255, 0.08);
 
+  /* 深色主题下把浅色底图的 Hero 压暗一档（只作用于表现层，不改 --hero-ink/--hero-scrim：
+     它们由 data-hero-tone 决定，属底图明暗那套对比度合同）。
+     tint 颜色 = 暗色 --bg #0b1220 原值 rgb(11,18,32)，alpha 0.60（设计师口径，可接受区间 0.56–0.64）。 */
+  --hero-image-blend: multiply;
+  --hero-image-tint: rgba(11, 18, 32, 0.60);
+  /* 暗色主题的首帧兜底：底图未加载/被阻断时不再闪浅粉（设计师核准） */
+  --hero-fallback: linear-gradient(160deg, #1b2433, #121a28);
+
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   --shadow-lift: 0 8px 24px rgba(0, 0, 0, 0.55);
   --shadow-glass: 0 12px 40px rgba(0, 0, 0, 0.6);

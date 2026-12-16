@@ -89,23 +89,26 @@
   .results:empty {
     display: none;
   }
-  .results a {
+  /* 结果项由 <script> 用 createElement 动态生成，节点上没有 Astro 的作用域属性
+     data-astro-cid-*，作用域选择器匹配不到；落到动态节点上的选择器要整段包进
+     :global(...)。仍以静态的 .results 作锚点（.results 本身不 global 化，样式不泄漏）。 */
+  .results :global(a) {
     display: block;
     padding: 10px 12px;
     border-radius: 10px;
     color: var(--text);
   }
-  .results a:hover,
-  .results li[aria-selected='true'] a {
+  .results :global(a:hover),
+  .results :global(li[aria-selected='true'] a) {
     background: var(--brand-soft);
     text-decoration: none;
   }
-  .results .t {
+  .results :global(.t) {
     display: block;
     font-weight: 600;
     font-size: 0.96rem;
   }
-  .results .d {
+  .results :global(.d) {
     display: block;
     color: var(--text-soft);
     font-size: 0.84rem;
