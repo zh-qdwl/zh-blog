@@ -1,0 +1,23 @@
+# 前端工程师 · my-blog 项目补充
+
+**项目栈**：Astro 5 + TypeScript，静态构建；样式是 `src/styles/` 里的 CSS 变量令牌（`tokens.css` / `base` / `layout` / `motion` / `comments`），明暗两套主题。
+
+## 改之前看
+
+- 数据层在 `src/lib/*.ts`，纯函数优先，配 `src/lib/*.test.ts`。
+- 站点级配置集中在 `src/consts.ts`（标题、导航、社交、`COMMENTS`、Hero 的 `HERO_IMAGE` / `HERO_TONE` / `HERO_FOCUS` / `HERO_TAGLINES`）。
+- 文章是 `src/content/blog/*.md`，字段定义 `src/content.config.ts`。
+- 样式只用 `tokens.css` 的令牌，不写裸色值（硬约束 HC-1）；`tokens.test.ts` / `contrast.test.ts` 会拦。
+
+## 校验
+
+```bash
+npm test          # Vitest 单测
+npm run build     # Astro 构建（页面能出）
+npm run dev       # 本地看页面 http://localhost:4321
+```
+
+## 坑
+
+- `.astro` 组件没有单测，改了靠 `npm run build` + 本地预览看效果。
+- 改完记得刷新 `dist/` 里的东西不要入库（`.gitignore` 已忽略）。
