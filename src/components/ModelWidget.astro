@@ -4,22 +4,89 @@
 // 注意：loadlive2d 直接对容器元素调 getContext，所以容器必须是 <canvas> 而不是 div。
 ---
 <div id="pet-widget" class="pet-widget" data-pet="live2d" data-mode="2d">
-  <canvas id="live2d-container" class="model-stage" width="300" height="400"></canvas>
-  <div id="kuro-stage" class="kuro-stage"><canvas id="kuro-canvas" aria-label="打字小黑猫"></canvas></div>
-
-  <div class="pet-controls" role="group" aria-label="桌宠控制">
-    <div class="pet-switch" role="group" aria-label="选择桌宠">
-      <button class="pet-tab" id="pet-live2d" type="button" aria-pressed="true">🌸 看板娘</button>
-      <button class="pet-tab" id="pet-kuro" type="button" aria-pressed="false">🐈‍⬛ 打字猫</button>
-    </div>
-    <div class="pet-actions" role="group" aria-label="当前桌宠操作">
-      <button class="pet-btn" id="ms-refresh" type="button" title="刷新看板娘">↻</button>
-      <button class="pet-btn" id="ms-skin" type="button" title="换一个模型"><span id="ms-skin-label">换装</span></button>
-      <button class="pet-btn" id="kuro-skin" type="button" title="换一只猫"><span id="kuro-skin-label">换猫</span></button>
-      <button class="pet-btn" id="kuro-sound" type="button" title="开启猫叫音效" aria-pressed="false">🔇</button>
-      <button class="pet-btn" id="ms-toggle" type="button" title="显示/隐藏桌宠">–</button>
-    </div>
+  <div class="pet-stage-wrap">
+    <canvas id="live2d-container" class="model-stage" width="300" height="400"></canvas>
+    <div id="kuro-stage" class="kuro-stage"><canvas id="kuro-canvas" aria-label="打字小黑猫"></canvas></div>
   </div>
+
+  <div class="pet-panel" id="pet-panel" role="group" aria-label="桌宠控制">
+    <p class="pet-panel-title">桌宠</p>
+    <div class="pet-group" role="group" aria-label="选择桌宠">
+      <button class="pet-tab" id="pet-live2d" type="button" aria-pressed="true">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
+        </svg>
+        <span>看板娘</span>
+      </button>
+      <button class="pet-tab" id="pet-kuro" type="button" aria-pressed="false">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9l3-4 4 2h2l4-2 3 4v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" />
+          <circle cx="9" cy="12" r="1" />
+          <circle cx="15" cy="12" r="1" />
+          <path d="M10 15h4" />
+        </svg>
+        <span>打字猫</span>
+      </button>
+    </div>
+    <div class="pet-sep" role="separator"></div>
+    <div class="pet-actions" role="group" aria-label="当前桌宠操作">
+      <button class="pet-btn" id="ms-refresh" type="button" data-only="live2d" title="刷新看板娘">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 12a8 8 0 1 1-2.3-5.7" />
+          <path d="M20 4v4h-4" />
+        </svg>
+        <span>刷新</span>
+      </button>
+      <button class="pet-btn" id="ms-skin" type="button" data-only="live2d" title="换装（当前：koharu）">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+          <path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z" />
+        </svg>
+        <span id="ms-skin-label">换装</span>
+      </button>
+      <button class="pet-btn" id="kuro-skin" type="button" data-only="kuro" title="换一只猫（当前：小黑猫）">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="6" cy="10" r="1.8" />
+          <circle cx="10.5" cy="6.5" r="1.8" />
+          <circle cx="15.5" cy="6.5" r="1.8" />
+          <circle cx="20" cy="10" r="1.8" />
+          <path d="M8 16c0-2.5 2-4 4-4s4 1.5 4 4c0 2-1.5 3.5-4 3.5S8 18 8 16z" />
+        </svg>
+        <span id="kuro-skin-label">换猫</span>
+      </button>
+      <button class="pet-btn" id="kuro-sound" type="button" data-only="kuro" aria-pressed="false" title="开启猫叫音效">
+        <svg class="ico ico-sound-off" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9z" />
+          <path d="M17 9l4 6M21 9l-4 6" />
+        </svg>
+        <svg class="ico ico-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9z" />
+          <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+        </svg>
+        <span>音效</span>
+      </button>
+    </div>
+    <div class="pet-sep" role="separator"></div>
+    <button class="pet-btn" id="ms-toggle" type="button" title="收起桌宠">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12h14" />
+      </svg>
+      <span>收起</span>
+    </button>
+    <p class="pet-current" id="pet-current">看板娘 · koharu</p>
+  </div>
+
+  <button class="pet-restore" id="pet-restore" type="button" aria-label="叫回桌宠" title="叫回桌宠">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="6" cy="10" r="1.8" />
+      <circle cx="10.5" cy="6.5" r="1.8" />
+      <circle cx="15.5" cy="6.5" r="1.8" />
+      <circle cx="20" cy="10" r="1.8" />
+      <path d="M8 16c0-2.5 2-4 4-4s4 1.5 4 4c0 2-1.5 3.5-4 3.5S8 18 8 16z" />
+    </svg>
+    <span>桌宠</span>
+  </button>
 </div>
 
 <script>
@@ -71,8 +138,6 @@
     currentSkin = skin;
     skinIndex = Math.max(0, MODELS.indexOf(skin));
     localStorage.setItem(KEY_SKIN, skin);
-    const label = document.getElementById('ms-skin-label');
-    if (label) label.textContent = skin === 'koharu' ? '换装' : skin;
     // 整体替换 canvas：旧动画循环持有旧元素引用，替换后自然作废。
     const fresh = document.createElement('canvas');
     fresh.id = 'live2d-container';
@@ -82,6 +147,7 @@
     old.replaceWith(fresh);
     window.loadlive2d('live2d-container', CDN(skin));
     l2dMounted = true;
+    updateCurrent();
   }
 
   function mountLive2D() {
@@ -212,11 +278,10 @@
     if (!kuro || !kuroCats.length) return;
     const skin = kuroCats.find((c) => c.id === kuroSkinId) ?? kuroCats[0];
     kuro.setCatAppearance(skin.id, skin);
-    const label = document.getElementById('kuro-skin-label');
-    if (label) label.textContent = skin.name;
     const btn = document.getElementById('kuro-skin');
     if (btn) btn.title = `换一只猫（当前：${skin.name}）`;
     localStorage.setItem(KEY_KURO_SKIN, skin.id);
+    updateCurrent();
   }
 
   function cycleKuroSkin() {
@@ -232,7 +297,6 @@
     localStorage.setItem(KEY_SOUND, on ? '1' : '0');
     const btn = document.getElementById('kuro-sound');
     if (btn) {
-      btn.textContent = on ? '🔊' : '🔇';
       btn.setAttribute('aria-pressed', String(on));
       btn.title = on ? '关闭猫叫音效' : '开启猫叫音效';
     }
@@ -249,6 +313,7 @@
     w.dataset.pet = kind;
     localStorage.setItem(KEY_KIND, kind);
     syncTabs();
+    updateCurrent();
     if (w.dataset.mode !== '2d') return;
     if (kind === 'kuro') {
       stopKuro();
@@ -265,8 +330,6 @@
     if (!w) return;
     w.dataset.mode = mode;
     localStorage.setItem(KEY_MODE, mode);
-    const t = document.getElementById('ms-toggle');
-    if (t) t.textContent = mode === '2d' ? '–' : '+';
   }
 
   function setMode(mode: '2d' | 'off') {
@@ -286,11 +349,36 @@
     }
   }
 
+  // 面板底部小字显示当前模型 / 猫名，同时把当前值写进换装 / 换猫按钮的 title
+  function updateCurrent() {
+    const pet = widget()?.dataset.pet ?? 'live2d';
+    const current = document.getElementById('pet-current');
+    if (pet === 'kuro') {
+      const catName = kuroCats.find((c) => c.id === kuroSkinId)?.name ?? kuroSkinId;
+      if (current) current.textContent = `打字猫 · ${catName}`;
+      const btn = document.getElementById('kuro-skin');
+      if (btn) btn.title = `换一只猫（当前：${catName}）`;
+    } else {
+      const model = currentSkin ?? getSavedSkin();
+      if (current) current.textContent = `看板娘 · ${model}`;
+      const btn = document.getElementById('ms-skin');
+      if (btn) btn.title = `换装（当前：${model}）`;
+    }
+  }
+
   document.getElementById('pet-live2d')?.addEventListener('click', () => setPetKind('live2d'));
   document.getElementById('pet-kuro')?.addEventListener('click', () => setPetKind('kuro'));
   document.getElementById('ms-toggle')?.addEventListener('click', () => {
     const w = widget();
-    if (w) setMode(w.dataset.mode === 'off' ? '2d' : 'off');
+    if (!w) return;
+    const next = w.dataset.mode === 'off' ? '2d' : 'off';
+    setMode(next);
+    if (next === 'off') document.getElementById('pet-restore')?.focus();
+  });
+  // 收起态左下角的恢复胶囊：点回桌宠，焦点回到面板首项
+  document.getElementById('pet-restore')?.addEventListener('click', () => {
+    setMode('2d');
+    document.getElementById('pet-live2d')?.focus();
   });
   document.getElementById('kuro-sound')?.addEventListener('click', () => setSound(!soundOn));
   document.getElementById('kuro-skin')?.addEventListener('click', () => {
@@ -324,7 +412,6 @@
     soundOn = localStorage.getItem(KEY_SOUND) === '1';
     const btn = document.getElementById('kuro-sound');
     if (btn) {
-      btn.textContent = soundOn ? '🔊' : '🔇';
       btn.setAttribute('aria-pressed', String(soundOn));
       btn.title = soundOn ? '关闭猫叫音效' : '开启猫叫音效';
     }
@@ -336,6 +423,7 @@
     w.dataset.pet = savedKind === 'kuro' ? 'kuro' : 'live2d';
     applyModeState(savedMode === 'off' ? 'off' : '2d');
     syncTabs();
+    updateCurrent();
 
     // 等页面 load 再挂载：首屏带宽让给 Hero 图和正文。
     if (savedMode !== 'off') {
@@ -360,15 +448,35 @@
   .pet-widget {
     position: fixed;
     left: 8px;
-    /* 两行控制按钮（切换器+操作）约 56px 高，画布底边要让开它们，
-       否则看板娘的裙摆会被下面那行按钮压住。 */
-    bottom: 66px;
+    bottom: 16px;
     z-index: 90;
     pointer-events: none;
+  }
+  .pet-stage-wrap,
+  .pet-restore {
+    pointer-events: auto;
+  }
+  /* 桌宠视觉盒：看板娘 135×180（300×400 画布 × 0.45），打字猫 200×210。
+     显式定宽替代原来未缩放的 300×400 布局盒，面板的 left: calc(100% + 10px)
+     才能紧贴桌宠视觉右缘 10px。 */
+  .pet-stage-wrap {
+    position: relative;
+    transition: width var(--dur) var(--ease), height var(--dur) var(--ease);
+  }
+  .pet-widget[data-pet='live2d'] .pet-stage-wrap {
+    width: 135px;
+    height: 180px;
+  }
+  .pet-widget[data-pet='kuro'] .pet-stage-wrap {
+    width: 200px;
+    height: 210px;
   }
   /* 显隐规则用 :global：mount() 换装会重建 canvas，不带 scoped 属性 */
   :global(.model-stage) {
     display: none;
+    position: absolute;
+    left: 0;
+    bottom: 0;
     pointer-events: auto;
   }
   :global(#live2d-container.is-visible) { display: block; }
@@ -385,9 +493,8 @@
 
   .kuro-stage {
     display: none;
-    width: 200px;
-    height: 210px;
-    pointer-events: auto;
+    position: absolute;
+    inset: 0;
     cursor: pointer;
   }
   .pet-widget[data-pet='kuro'][data-mode='2d'] .kuro-stage { display: block; }
@@ -397,57 +504,100 @@
     height: 100%;
   }
 
-  .pet-controls {
-    position: fixed;
-    left: 10px;
-    bottom: 8px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    pointer-events: auto;
-    /* 默认藏起来，鼠标挪到桌宠/按钮区域才显形；off 态常显留恢复入口 */
+  /* 右侧控制面板：hover / focus-within 展开；隐藏态只降 opacity + 关指针，不用 display:none，
+     这样 Tab 仍能进到面板按钮，:focus-within 能把它展开 */
+  .pet-panel {
+    position: absolute;
+    left: calc(100% + 10px);
+    top: auto;
+    bottom: 0;
+    width: 142px;
+    padding: 8px;
+    border-radius: var(--radius-card);
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-lift);
     opacity: 0;
-    translate: 0 6px;
-    transition: opacity 0.2s ease, translate 0.2s ease;
+    translate: -6px 0;
+    pointer-events: none;
+    transition: opacity var(--dur) var(--ease), translate var(--dur) var(--ease);
   }
-  .pet-widget:hover .pet-controls,
-  .pet-widget[data-mode='off'] .pet-controls {
+  /* 桌宠与控制面板之间 10px 空隙的透明桥：鼠标穿过去 hover 不断 */
+  .pet-panel::before {
+    content: '';
+    position: absolute;
+    right: 100%;
+    top: 0;
+    bottom: 0;
+    width: 12px;
+  }
+  .pet-widget:is(:hover, :focus-within) .pet-panel {
     opacity: 1;
     translate: 0 0;
+    pointer-events: auto;
   }
-  .pet-switch, .pet-actions {
-    display: flex;
-    gap: 6px;
-  }
-  .pet-tab, .pet-btn {
-    padding: 3px 10px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--bg);
+  .pet-panel-title {
+    margin: 2px 8px 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     color: var(--text-soft);
-    font-size: 0.75rem;
-    cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
   }
-  .pet-tab:hover, .pet-btn:hover {
-    border-color: var(--brand);
+  .pet-group,
+  .pet-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .pet-sep {
+    height: 1px;
+    margin: 6px 4px;
+    background: var(--border);
+  }
+  .pet-tab,
+  .pet-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-soft);
+    font-size: 0.82rem;
+    font-weight: 500;
+    line-height: 1;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease),
+      border-color var(--dur) var(--ease);
+  }
+  .pet-tab:hover,
+  .pet-btn:hover {
+    background: var(--bg-soft);
     color: var(--text);
   }
-  .pet-tab[aria-pressed='true'] {
+  .pet-tab[aria-pressed='true'],
+  .pet-btn[aria-pressed='true'] {
     background: var(--brand-soft);
     border-color: var(--brand);
     color: var(--text);
+    font-weight: 600;
   }
-  /* 两种桌宠各自的动作按钮互不出现；收起时只留切换器和恢复按钮 */
-  .pet-widget[data-pet='live2d'] #kuro-skin,
-  .pet-widget[data-pet='live2d'] #kuro-sound,
-  .pet-widget[data-pet='kuro'] #ms-refresh,
-  .pet-widget[data-pet='kuro'] #ms-skin,
-  .pet-widget[data-mode='off'] #ms-refresh,
-  .pet-widget[data-mode='off'] #ms-skin,
-  .pet-widget[data-mode='off'] #kuro-skin,
-  .pet-widget[data-mode='off'] #kuro-sound {
+  .pet-tab[aria-pressed='true'] .ico,
+  .pet-btn[aria-pressed='true'] .ico {
+    color: var(--link);
+  }
+  .pet-btn[aria-pressed='false'] .ico-sound-on,
+  .pet-btn[aria-pressed='true'] .ico-sound-off {
+    display: none;
+  }
+  /* 只显当前桌宠适用的操作 */
+  .pet-widget[data-pet='live2d'] [data-only='kuro'],
+  .pet-widget[data-pet='kuro'] [data-only='live2d'] {
     display: none;
   }
   .pet-btn.is-loading { animation: ms-pulse 1s ease-in-out infinite; }
@@ -455,10 +605,63 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0.45; }
   }
+  .pet-current {
+    margin: 6px 8px 2px;
+    font-size: 0.7rem;
+    line-height: 1.4;
+    color: var(--text-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ico {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* 收起态：桌宠与右侧面板一起隐藏，只留左下角恢复胶囊（不依赖 hover） */
+  .pet-widget[data-mode='off'] .pet-stage-wrap,
+  .pet-widget[data-mode='off'] .pet-panel {
+    display: none;
+  }
+  .pet-restore {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--text-soft);
+    font-size: 0.82rem;
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease),
+      background var(--dur) var(--ease);
+  }
+  .pet-restore:hover {
+    border-color: var(--brand);
+    background: var(--bg-soft);
+    color: var(--text);
+  }
+  .pet-widget[data-mode='off'] .pet-restore {
+    display: inline-flex;
+  }
+
   @media (max-width: 640px) {
     .pet-widget { display: none; } /* 手机上收起，避免挡内容 */
   }
   @media (prefers-reduced-motion: reduce) {
-    .pet-controls, .pet-tab, .pet-btn { transition: none; }
+    .pet-panel, .pet-stage-wrap, .pet-tab, .pet-btn, .pet-restore { transition: none; }
   }
 </style>
