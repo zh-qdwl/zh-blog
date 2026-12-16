@@ -1,5 +1,6 @@
 ---
-import { AUTHOR, SOCIAL } from '../consts';
+import { AUTHOR } from '../consts';
+import { SOCIAL_LINKS, isExternalHref } from '../lib/social';
 const year = new Date().getFullYear();
 ---
 
@@ -13,9 +14,13 @@ const year = new Date().getFullYear();
       <a href="/tags">标签</a>
     </div>
     <div class="footer-social">
-      {SOCIAL.github && <a href={SOCIAL.github} target="_blank" rel="noopener">GitHub</a>}
-      {SOCIAL.email && <a href={`mailto:${SOCIAL.email}`}>Email</a>}
-      {SOCIAL.rss && <a href={SOCIAL.rss}>RSS</a>}
+      {SOCIAL_LINKS.map((l) => (
+        <a
+          href={l.href}
+          target={isExternalHref(l.href) ? '_blank' : undefined}
+          rel={isExternalHref(l.href) ? 'noopener' : undefined}
+        >{l.label}</a>
+      ))}
     </div>
   </div>
 </footer>

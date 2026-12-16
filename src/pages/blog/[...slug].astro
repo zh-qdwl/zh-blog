@@ -7,7 +7,7 @@ import Toc from '../../components/Toc.astro';
 import Comments from '../../components/Comments.astro';
 import { getPublishedPosts, type Post } from '../../lib/posts';
 import { getNeighbors, groupBySeries, getRelated } from '../../lib/posts-core';
-import { SITE_TITLE, AUTHOR } from '../../consts';
+import { SITE_TITLE, AUTHOR, HERO_IMAGE } from '../../consts';
 
 export async function getStaticPaths() {
   const posts = await getPublishedPosts();
@@ -66,7 +66,11 @@ const articleLd = {
   <Toc slot="toc" headings={headings} />
 
   {/* 文章页背景壁纸：fixed 全屏铺底 + 低透明度，正文卡片半透明垫底保证可读 */}
-  <div class="article-wallpaper" aria-hidden="true"></div>
+  <div
+    class="article-wallpaper"
+    aria-hidden="true"
+    style={`--article-wallpaper:url('${HERO_IMAGE}');`}
+  ></div>
 
   <article class="article-body">
     <a href="/blog" class="back-link">← 返回文章列表</a>
@@ -146,11 +150,11 @@ const articleLd = {
     position: fixed;
     inset: 0;
     z-index: -1;
+    /* 路径来自 consts.HERO_IMAGE（与首页 Hero 同一张底图，单一来源）；
+       定位固定 center / cover，不套 HERO_FOCUS / HERO_TONE */
     background:
       linear-gradient(var(--wallpaper-veil), var(--wallpaper-veil)),
-      url('/labixiaoxin2.webp') center / cover no-repeat;
-    filter: blur(0px);
-    opacity: 1;
+      var(--article-wallpaper) center / cover no-repeat;
     pointer-events: none;
   }
   /* 正文与评论区垫上半透明卡片底：壁纸在下面透出来，文字仍清晰 */
@@ -294,6 +298,9 @@ const articleLd = {
     line-height: 1.4;
   }
   @media (max-width: 640px) {
+    .article-body {
+      padding: 20px 16px;
+    }
     .article-header {
       margin-bottom: 24px;
     }

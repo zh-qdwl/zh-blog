@@ -14,6 +14,7 @@ export type PostLike = {
     cover?: string;
     pinned: boolean;
     featured: boolean;
+    series?: string;
     draft: boolean;
   };
 };

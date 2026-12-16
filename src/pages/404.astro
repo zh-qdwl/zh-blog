@@ -23,8 +23,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     /* h1 会继承全局标题的字间距，这里显式重置为 normal，
        保证视觉效果与之前的 <p> 完全一致 */
     letter-spacing: normal;
-    /* 金黄渐变数字 */
-    background: linear-gradient(135deg, var(--brand), var(--brand-strong));
+    /* 蓝→墨渐变数字：--link → --text 亮暗两套对 --bg 都远高于大字号 3:1
+       （--brand / --brand-strong 只有 2.14 / 2.77:1，不能当文字色） */
+    background: linear-gradient(135deg, var(--link), var(--text));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
