@@ -1,7 +1,7 @@
 ---
 id: ISSUE-004
 title: 修复 P2：Twikoo 评论区样式、移动端文章表格挤压、Hero 文案构图
-status: open
+status: verified
 owner: leader-myblog-A班
 涉及: [my-blog]
 负责人: zhanghao
