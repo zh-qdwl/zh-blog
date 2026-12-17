@@ -47,7 +47,7 @@ owner: leader-myblog-A班
 ## 修复方向与验收点
 
 > 架构师落笔（2026-12-17）。行号以基线 `742789c`（= master `a5553d1` + 本 issue 文档）为准。
-> **设计师口径**（T2 横向滚动 / 转卡片、T3 Hero 构图偏移、T1 Twikoo 观感与令牌）在 PR #7 评论定；本页先给**可落地默认方案**。设计师口径不同时：换数值/方案，**验收底线不变**（T1 圆角一致 + 按钮统一胶囊 + 页脚文字 ≥4.5:1；T2 窄屏表格不再挤成 2–4 字/行且页面不横向溢出；T3 文案不压人物面部、不压向下箭头、对比度合同不退步）。换 Hero 图属内容决定，不在本 ISSUE。
+> **设计师口径已定稿**（PR #7 评论 7792668753）：T1 / T2 / T3 全部采纳本页默认方案，数值不换。补充口径：T2 容器加 `overscroll-behavior-x: contain; max-width: 100%;`（仅 `≤640` 用 `min-width: 520px`，不转卡片）；T1 对比度参考 `--text-soft` 对 `--bg-soft` 亮 5.12 / 暗 6.49、`--text` 对 `--bg-soft` 亮 14.85 / 暗 13.81；T3 线上注入同值实测 1280×800 `.hero-body` 596–688（顶 74.4%、距箭头 48px）、375×812 513–617（顶 71.8%、距箭头 34px）、1280×900 顶约 75.8%。验收底线不变（T1 圆角一致 + 按钮统一胶囊 + 页脚文字 ≥4.5:1；T2 窄屏表格不再挤成 2–4 字/行且页面不横向溢出；T3 文案不压人物面部、不压向下箭头、对比度合同不退步）。换 Hero 图属内容决定，不在本 ISSUE。
 > 不纳入本 ISSUE：T3 换底图 / `HERO_FOCUS` 调整（内容决定另议）；T1 不动 Twikoo 版本号（`TWIKOO_VERSION=1.7.19`）、不改后端；其它 P3 项。
 
 ### 总约束（三题都适用）
@@ -136,6 +136,8 @@ owner: leader-myblog-A班
    .prose .table-scroll {
      overflow-x: auto;
      margin: 1.2em 0;          /* 原 .prose table 的外边距挪到容器上 */
+     max-width: 100%;
+     overscroll-behavior-x: contain;  /* 设计师口径：横滑不触发页面返回 */
      -webkit-overflow-scrolling: touch;
    }
    .prose .table-scroll > table {
@@ -175,6 +177,7 @@ owner: leader-myblog-A班
   - `@media (max-width: 640px)` 内再给 `.hero-body { margin-bottom: clamp(72px, 12vh, 110px); }`（窄屏 hero 高 88svh、两行文案 min-height 3.6em 不被箭头压；数值按设计师 PR #7 口径微调）。
   - 不改 `min-height`/字号/字距/`text-shadow`/`.hero-type-wrap::before` 底托规则；`fade-up` 动效不动；`.hero-scrim` 不改。
 - 风险与核对：文案下移后进入底部 scrim 带（亮色主题白 0.68 / 暗色主题底部也是白 0.68 渐隐带），对比只增不减——`tokens.test.ts` 的 Hero 对比度合同断言（`--hero-ink` 对 `--hero-halo`、`--hero-scrim` 两套、底托）本来就不依赖位置，全部保持原样不改；亮/暗两套截图由设计师确认主次与可读。
+- 设计师线上注入同值实测参照（不是更严的判据）：1280×800 `.hero-body` 596–688（顶 74.4%、距箭头 48px）；375×812 513–617（顶 71.8%、距箭头 34px）；1280×900 底边 774、箭头顶 836（缝 62px）、顶约 75.8%——均满足下方 ≥55% / ≥8px。
 - 若设计师口径给别的做法（例如 `padding-bottom` 具体数值 / `translate` 下移 / 不同视口的偏移）：按口径换数值，底线不变（不压脸、不压箭头、对比度合同不改）。
 - **不做**：换 Hero 底图、改 `HERO_FOCUS`/`HERO_TONE`/`HERO_IMAGE`、加中央整块遮罩。
 
