@@ -23,4 +23,6 @@ npm run dev       # 本地看页面 http://localhost:4321
 - `.astro` 组件没有单测，改了靠 `npm run build` + 本地预览看效果。
 - `.astro` 的 `<style>` 会加 `data-astro-cid` 作用域：`<script>` 里 `createElement` 造的动态节点没有这个属性，动态节点上的样式选择器要写成 `.results :global(a)` 这种（`src/styles/scoped-styles.test.ts` 会拦未包 `:global()` 的动态类名/标签）。
 - 桌宠面板展开只认「指针 hover（延迟 120ms 开 / 160ms 关）」与「键盘可见焦点（立即）」：状态机常量与判定在 `src/lib/pet-panel.ts`，展开规则挂在 `data-panel='open'|'closed'` 上；别再用 `:focus-within` 当展开条件（`src/lib/pet-panel.test.ts` 会拦旧写法）。
+- Twikoo 评论样式在 `src/styles/comments.css` 的 `/* ===== Twikoo ===== */` 段：每条声明必须带 `!important`、每条选择器以 `.twikoo` 开头（类名来自 Twikoo 1.7.19 产物，`src/styles/comments-css.test.ts` 会拦）；改样式不动 Twikoo 版本号。
+- 文章表格由构建期 rehype 插件 `src/lib/table-wrap.ts`（注册在 `astro.config.mjs` 的 `markdown.rehypePlugins`）包一层 `.table-scroll`；≤640px 表格 `min-width: 520px` + `table-layout: fixed`，桌面仍 auto（`src/lib/table-wrap.test.ts` 有源扫描守卫）。
 - 改完记得刷新 `dist/` 里的东西不要入库（`.gitignore` 已忽略）。

@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import { collectLastmods } from './src/lib/lastmods';
+import { rehypeTableWrap } from './src/lib/table-wrap';
 
 // 站点地址用于生成 RSS、站点地图和绝对链接（canonical / og:url）
 const SITE = 'https://blog.zhgyx.dpdns.org';
@@ -27,6 +28,8 @@ export default defineConfig({
     }),
   ],
   markdown: {
+    // 表格包 .table-scroll 横向滚动容器（src/lib/table-wrap.ts）
+    rehypePlugins: [rehypeTableWrap],
     shikiConfig: {
       // 代码高亮主题：亮色用 github-light，暗色用 github-dark
       themes: {
