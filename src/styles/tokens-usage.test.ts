@@ -199,6 +199,26 @@ describe('P3-6 skip link 源扫描守卫', () => {
     expect(layout).toMatch(/<div class="page" id="content" tabindex="-1">/);
   });
 
+  /** 检查 base.css 的 skip-link 聚焦规则：返回违规说明（空 = 合规）。
+     聚焦态必须自己声明胶囊圆角（(0,2,0) 压过全局 :focus-visible (0,1,0) 的 var(--radius-xs)），否则聚焦时变 4px。 */
+  function skipFocusRuleViolations(css: string): string[] {
+    const clean = stripComments(css);
+    const rule = clean.match(/\.skip-link:focus(?:\s*,\s*\.skip-link:focus-visible)?\s*\{([^}]*)\}/);
+    if (!rule) return ['缺少 .skip-link:focus 规则'];
+    const bad: string[] = [];
+    if (!/transform\s*:\s*translateY\(0\)/.test(rule[1])) bad.push('.skip-link:focus 应含 transform: translateY(0)');
+    if (!/border-radius\s*:\s*var\(--radius-pill\)/.test(rule[1])) {
+      bad.push('.skip-link:focus 应声明 border-radius: var(--radius-pill)（防被全局 :focus-visible 的 --radius-xs 覆盖）');
+    }
+    return bad;
+  }
+
+  it('自检：聚焦规则缺 pill 圆角 / 只有 .skip-link 基础规则时必须判违规', () => {
+    expect(skipFocusRuleViolations('.skip-link:focus { transform: translateY(0); }').some((m) => m.includes('border-radius'))).toBe(true);
+    expect(skipFocusRuleViolations('.skip-link { border-radius: var(--radius-pill); }').length).toBeGreaterThan(0);
+    expect(skipFocusRuleViolations('.skip-link:focus, .skip-link:focus-visible { transform: translateY(0); border-radius: var(--radius-pill); }')).toEqual([]);
+  });
+
   it('base.css：.skip-link 默认移出视口、:focus 时滑入为胶囊；z-index 130、--radius-pill；#content:focus 无整页轮廓', () => {
     const css = stripComments(base);
     const rule = css.match(/\.skip-link\s*\{([^}]*)\}/);
@@ -208,9 +228,11 @@ describe('P3-6 skip link 源扫描守卫', () => {
     expect(rule![1]).toMatch(/transform\s*:\s*translateY\(-200%\)/);
     expect(rule![1]).toMatch(/transition\s*:\s*transform\s+var\(--dur-fast\)\s+var\(--ease\)/);
     expect(rule![1]).toMatch(/border-radius\s*:\s*var\(--radius-pill\)/);
-    const focus = css.match(/\.skip-link:focus\s*\{([^}]*)\}/);
+    const focus = css.match(/\.skip-link:focus(?:\s*,\s*\.skip-link:focus-visible)?\s*\{([^}]*)\}/);
     expect(focus, 'base.css 应有 .skip-link:focus 规则').toBeTruthy();
     expect(focus![1]).toMatch(/transform\s*:\s*translateY\(0\)/);
+    expect(focus![1]).toMatch(/border-radius\s*:\s*var\(--radius-pill\)/);
+    expect(skipFocusRuleViolations(base), 'skip-link 聚焦态必须保住胶囊圆角（P3-6）').toEqual([]);
     expect(css, '应有 #content:focus { outline: none; }').toMatch(/#content:focus\s*\{[^}]*outline\s*:\s*none/);
   });
 });

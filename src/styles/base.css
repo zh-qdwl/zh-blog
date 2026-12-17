@@ -44,7 +44,13 @@ a:hover {
   transform: translateY(-200%);
   transition: transform var(--dur-fast) var(--ease);
 }
-.skip-link:focus { transform: translateY(0); }
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  /* 聚焦态必须自己声明胶囊圆角：base.css 后面还有全局 :focus-visible { border-radius: var(--radius-xs) }（同 0,1,0 且更靠后），
+     只写 .skip-link 的 border-radius 会在聚焦时被它盖成 4px；这里 (0,2,0) 权重压住 */
+  border-radius: var(--radius-pill);
+}
 #content:focus { outline: none; }   /* 程序化聚焦正文容器时不画整页焦点框 */
 @media (prefers-reduced-motion: reduce) {
   .skip-link {
