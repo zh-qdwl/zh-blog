@@ -60,6 +60,10 @@
   --wallpaper-veil: rgba(255, 255, 255, 0.82);
   --wallpaper-card-bg: rgba(255, 255, 255, 0.88);
   --border: #e3e8ef;
+  /* 浮起表面（桌宠面板这类叠在卡片/正文上的浮层）：亮色＝卡片本色（像素不变），
+     暗色独立抬高一级（见暗色块 --surface-raised / --border-raised）。 */
+  --surface-raised: #ffffff;
+  --border-raised: #e3e8ef;
   --text: #1f2328;
   --text-soft: #5b6b7f;
   --code-bg: #f6f8fa;
@@ -85,6 +89,10 @@
   --maxw-prose: 720px;
   --sidebar-w: 260px;
   --toc-w: 240px;
+
+  /* 桌宠底部安全区：桌宠最高 210 + bottom 16 + 余量 14；页脚底部内边距用它给固定桌宠让位
+     （桌宠隐藏的环境由 layout.css 的媒体查询恢复成 32px，不留多余空白）。 */
+  --pet-safe: 240px;
 
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', Roboto, Helvetica, Arial, sans-serif;
@@ -115,6 +123,10 @@
   --bg: #0b1220;
   --bg-soft: #131c2e;
   --card: #111a2b;
+  /* 暗色浮起表面：卡片 #111a2b 之上抬高一级，边框也要在抬升后的底上看得清
+     （旧 --border #1f2a3d 对 --card 只有 1.21:1；--border-raised 对新底 1.92 / 对 --card 2.29） */
+  --surface-raised: #1a2942;
+  --border-raised: #405573;
   --wallpaper-veil: rgba(11, 18, 32, 0.84);
   --wallpaper-card-bg: rgba(17, 26, 43, 0.88);
   --border: #1f2a3d;
