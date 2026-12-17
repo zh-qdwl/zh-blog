@@ -22,10 +22,13 @@ const initial = formatUptime(SITE_START, new Date());
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-wrap: wrap;          /* 窄屏内容放不下时换行，不溢出 */
     gap: 6px;
-    margin: 0 0 24px;
+    width: fit-content;       /* 胶囊按内容收紧，不再撑满整列空条 */
+    max-width: 100%;
+    margin: 0 auto 24px;      /* 按内容宽居中，下边距与修前一致 */
     padding: 10px 16px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     color: var(--text-soft);
     font-size: 0.88rem;
   }

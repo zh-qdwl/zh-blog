@@ -35,7 +35,7 @@ const categories = await getCategories();
     justify-content: space-between;
     gap: 8px;
     padding: 7px 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     color: var(--text);
     font-size: 0.92rem;
   }
@@ -48,7 +48,7 @@ const categories = await getCategories();
     min-width: 22px;
     text-align: center;
     padding: 1px 6px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--bg-soft);
     color: var(--text-soft);
     font-size: 0.75rem;

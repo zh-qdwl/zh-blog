@@ -114,6 +114,12 @@ astro.config.mjs      # 站点地址 site、集成配置
 - 选择会被记住（`localStorage` 五个 key：`kanban-mode`、`pet-kind`、`kanban-skin`、`kuro-skin`、`kuro-sound`）；也可用 URL 参数 `?kanban=off` / `?kanban=2d` 覆盖收起 / 展开状态。
 - 页脚底部由 `--pet-safe`（240px）留出安全区：滚到页底时页脚、正文与侧栏卡片不会被桌宠压住；桌宠隐藏的环境恢复 32px。
 
+## 键盘与触控
+
+- 每页 Tab 的第一个焦点是左上角的「跳到正文」胶囊（`.skip-link`，不聚焦时移出视口）；按 Enter 跳到正文 `#content`，再按 Tab 从正文内第一个可聚焦元素开始。跳转链接的 `z-index: 130` 高于搜索遮罩（100）。
+- ≤640px 触控视口下，顶栏图标按钮、标签、悬浮按钮、友链表单按钮与页脚链接等可点目标命中区 ≥40×40px；桌面端尺寸不变。
+- 搜索面板的 `Esc` 提示只在有键盘的桌面显示（≤640px 与无 hover 设备隐藏）；窄屏/触屏点遮罩关闭。
+
 ## 写新文章
 
 在 `src/content/blog/` 下新建 `.md` 文件即可，详见示例文章《如何写一篇新文章》。

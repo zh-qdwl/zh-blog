@@ -15,7 +15,7 @@ body {
   font-size: 16px;
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
-  transition: background 0.2s ease, color 0.2s ease;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 
 a {
@@ -24,6 +24,38 @@ a {
 }
 a:hover {
   text-decoration: underline;
+}
+
+/* 键盘 skip link（ISSUE-005 P3-6）：默认移出视口；聚焦时显形为左上角胶囊 */
+.skip-link {
+  position: fixed;
+  left: 8px;
+  top: 8px;
+  z-index: 130;                  /* 高于搜索遮罩 100（设计师口径） */
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--brand);
+  box-shadow: var(--shadow-lift);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  /* 聚焦态必须自己声明胶囊圆角：base.css 后面还有全局 :focus-visible { border-radius: var(--radius-xs) }（同 0,1,0 且更靠后），
+     只写 .skip-link 的 border-radius 会在聚焦时被它盖成 4px；这里 (0,2,0) 权重压住 */
+  border-radius: var(--radius-pill);
+}
+#content:focus { outline: none; }   /* 程序化聚焦正文容器时不画整页焦点框 */
+@media (prefers-reduced-motion: reduce) {
+  .skip-link {
+    transition: none;
+  }
 }
 
 /* ===== 正文链接：下划线从左滑入 =====
@@ -64,7 +96,7 @@ hr {
 :focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* ===== 工具类 ===== */
@@ -149,7 +181,7 @@ a.card.card-link > * {
 .tag {
   display: inline-block;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--brand-soft);
   color: var(--link);
   font-size: 0.78rem;
@@ -167,7 +199,7 @@ a.tag:hover {
   align-items: baseline;
   gap: 6px;
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--bg-soft);
   border: 1px solid var(--border);
   color: var(--text);
@@ -193,13 +225,13 @@ a.tag:hover {
   gap: 6px;
   padding: 8px 16px;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--brand);
   color: var(--brand-ink);
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.12s ease, filter 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease), filter var(--dur-fast) var(--ease);
 }
 .btn:hover {
   filter: brightness(1.05);
@@ -224,7 +256,7 @@ a.tag:hover {
   content: '';
   width: 3px;
   height: 14px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--brand);
 }
 
@@ -315,7 +347,7 @@ a.tag:hover {
   font-size: 0.9em;
   background: var(--code-bg);
   padding: 0.15em 0.4em;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 .prose pre {
   padding: 16px;
@@ -343,7 +375,7 @@ a.tag:hover {
   border-left: 3px solid var(--brand);
   color: var(--text-soft);
   background: var(--bg-soft);
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 .prose table {
   width: 100%;
