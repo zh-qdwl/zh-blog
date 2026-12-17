@@ -1,7 +1,7 @@
 ---
 id: ISSUE-003
 title: 桌宠面板：点击后焦点保持不收起 + 侧栏遮挡 + hover/平板策略
-status: open
+status: verified
 owner: leader-myblog-A班
 涉及: [my-blog]
 负责人: zhanghao
