@@ -754,3 +754,76 @@ describe('background-clip: text 的大号渐变字对比度（404 巨型数字�
     }
   });
 });
+
+describe('浮起表面（桌宠面板）令牌合同 · ISSUE-003', () => {
+  const css = readFileSync(TOKENS, 'utf-8');
+  const lightRoot = parseBlock((css.match(/:root\s*\{([^}]+)\}/) ?? [])[1] ?? '');
+  const darkRoot = parseBlock((css.match(/:root\[data-theme='dark'\]\s*\{([^}]+)\}/) ?? [])[1] ?? '');
+  const { light, dark } = readThemes();
+
+  it('① 亮暗两块成对声明 --surface-raised / --border-raised；亮色两枚必须等于 --card / --border（亮色像素不变）；--pet-safe 240px', () => {
+    for (const [name, block] of [
+      ['亮色 :root', lightRoot],
+      ['暗色 :root[data-theme=dark]', darkRoot],
+    ] as const) {
+      expect(block['--surface-raised'], `${name} 应声明 --surface-raised`).toBeTruthy();
+      expect(block['--border-raised'], `${name} 应声明 --border-raised`).toBeTruthy();
+    }
+    expect(lightRoot['--surface-raised'].trim(), '亮色 --surface-raised 应等于 --card').toBe(lightRoot['--card'].trim());
+    expect(lightRoot['--border-raised'].trim(), '亮色 --border-raised 应等于 --border').toBe(lightRoot['--border'].trim());
+    expect(lightRoot['--pet-safe']?.trim(), '亮色 :root 应声明 --pet-safe: 240px').toBe('240px');
+    // 自检：--card 与 --border 本身不同，上面的「等于」比较不是恒真
+    expect(lightRoot['--card'].trim() === lightRoot['--border'].trim(), '自检：--card ≠ --border，比较不是恒真').toBe(false);
+  });
+
+  it('② 暗色 --border-raised 对 --surface-raised ≥ 1.8 且对 --card ≥ 2.0；自检：旧 --border 对 --card = 1.21 判不达标', () => {
+    const r1 = contrastRatio(dark['--border-raised'], dark['--surface-raised']);
+    const r2 = contrastRatio(dark['--border-raised'], dark['--card']);
+    expect(r1, `暗色 --border-raised 对 --surface-raised = ${r1}:1 应 ≥ 1.8`).toBeGreaterThanOrEqual(1.8);
+    expect(r2, `暗色 --border-raised 对 --card = ${r2}:1 应 ≥ 2.0`).toBeGreaterThanOrEqual(2.0);
+    expect(r1).toBeCloseTo(1.92, 2);
+    expect(r2).toBeCloseTo(2.29, 2);
+    // 自检：旧 --border (#1f2a3d) 对暗色 --card 只有 1.21，必须被同阈值判不达标——否则新令牌没有存在意义
+    const old = contrastRatio(dark['--border'], dark['--card']);
+    expect(old, '自检：旧 --border 对 --card 应为 1.21').toBeCloseTo(1.21, 2);
+    expect(old, '自检：旧 --border 必须判不达标（< 1.8）').toBeLessThan(1.8);
+  });
+
+  it('③ 亮暗两套 --text-soft 与 --link 对 --surface-raised ≥ 4.5', () => {
+    for (const [name, table] of [
+      ['亮色', light],
+      ['暗色', dark],
+    ] as const) {
+      for (const fg of ['--text-soft', '--link']) {
+        const ratio = contrastRatio(table[fg], table['--surface-raised']);
+        expect(ratio, `${name} ${fg} 对 --surface-raised = ${ratio}:1 应 ≥ ${AA}`).toBeGreaterThanOrEqual(AA);
+      }
+    }
+    // 设计师口径数值：暗 5.56 / 6.81，亮 5.45 / 5.93
+    expect(contrastRatio(dark['--text-soft'], dark['--surface-raised'])).toBeCloseTo(5.56, 2);
+    expect(contrastRatio(dark['--link'], dark['--surface-raised'])).toBeCloseTo(6.81, 2);
+    expect(contrastRatio(light['--text-soft'], light['--surface-raised'])).toBeCloseTo(5.45, 2);
+    expect(contrastRatio(light['--link'], light['--surface-raised'])).toBeCloseTo(5.93, 2);
+  });
+
+  it('④ 选中底 --brand-soft 叠在 --surface-raised 上，--text 与 --link 均 ≥ 4.5（亮暗）', () => {
+    for (const [name, table] of [
+      ['亮色', light],
+      ['暗色', dark],
+    ] as const) {
+      const effective = composite(parseColor(table['--brand-soft']), parseColor(table['--surface-raised']));
+      for (const fg of ['--text', '--link']) {
+        const ratio = contrastRatio(table[fg], effective);
+        expect(ratio, `${name} ${fg} 在 --brand-soft 合成后的浮起面 = ${ratio}:1 应 ≥ ${AA}`).toBeGreaterThanOrEqual(AA);
+      }
+    }
+    // 暗色合成结果 rgb(30,62,91)：--text 8.99 / --link 5.17
+    const darkEff = composite(parseColor(dark['--brand-soft']), parseColor(dark['--surface-raised']));
+    expect([darkEff.r, darkEff.g, darkEff.b], '暗色 --brand-soft 叠 --surface-raised 应合成 rgb(30,62,91)').toEqual([30, 62, 91]);
+    expect(contrastRatio(dark['--text'], darkEff)).toBeCloseTo(8.99, 2);
+    expect(contrastRatio(dark['--link'], darkEff)).toBeCloseTo(5.17, 2);
+    // 自检：同一选中底叠在旧卡片面 --card 上合成色不同 → 证明算的是 --surface-raised 而不是写死的值
+    const onCard = composite(parseColor(dark['--brand-soft']), parseColor(dark['--card']));
+    expect([onCard.r, onCard.g, onCard.b]).not.toEqual([darkEff.r, darkEff.g, darkEff.b]);
+  });
+});

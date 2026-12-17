@@ -329,9 +329,16 @@ main.has-hero > .page {
 /* ===== 页脚 ===== */
 .site-footer {
   border-top: 1px solid var(--border);
-  padding: 32px 0;
+  /* 底部用 --pet-safe（240px）给固定桌宠留安全区：滚到页底时页脚/正文/侧栏卡片都在桌宠之上可点 */
+  padding: 32px 0 var(--pet-safe);
   color: var(--text-soft);
   font-size: 0.88rem;
+}
+/* 桌宠隐藏的环境（窄屏 / 无 hover 的触屏）：安全区恢复默认 32px，不留多余空白 */
+@media (max-width: 640px), (hover: none) {
+  .site-footer {
+    padding-bottom: 32px;
+  }
 }
 .footer-inner {
   display: flex;
