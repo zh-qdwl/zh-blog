@@ -366,6 +366,9 @@ a.tag:hover {
 .prose .table-scroll {
   overflow-x: auto;
   margin: 1.2em 0;
+  max-width: 100%;
+  /* 横滑不触发页面返回手势（设计师口径） */
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
 .prose .table-scroll > table {

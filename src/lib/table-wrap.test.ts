@@ -128,6 +128,8 @@ describe('配置 / 样式源扫描（T2）', () => {
   it('base.css 有 .table-scroll 横向滚动样式 + ≤640 表格 min-width: 520px', () => {
     const css = readFileSync(join(SRC_ROOT, 'styles', 'base.css'), 'utf-8');
     expect(css).toMatch(/\.prose \.table-scroll\s*\{[^}]*overflow-x:\s*auto/);
+    expect(css).toMatch(/\.prose \.table-scroll\s*\{[^}]*max-width:\s*100%/);
+    expect(css).toMatch(/\.prose \.table-scroll\s*\{[^}]*overscroll-behavior-x:\s*contain/);
     expect(css).toMatch(/\.prose \.table-scroll\s*>\s*table\s*\{[^}]*margin:\s*0/);
     expect(css).toMatch(
       /@media \(max-width: 640px\)\s*\{\s*\.prose \.table-scroll > table\s*\{[^}]*min-width:\s*520px/
