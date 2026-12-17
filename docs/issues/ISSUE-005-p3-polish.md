@@ -250,7 +250,13 @@ owner: leader-myblog-A班
      transform: translateY(-200%);
      transition: transform var(--dur-fast) var(--ease);
    }
-   .skip-link:focus { transform: translateY(0); }
+   .skip-link:focus,
+   .skip-link:focus-visible {
+     transform: translateY(0);
+     /* 必须同时在聚焦态声明胶囊圆角：base.css 后面还有全局 :focus-visible { border-radius: var(--radius-xs) }（同为 0,1,0 且更靠后），
+        只写 .skip-link 的 border-radius 会在聚焦瞬间被它盖成 4px；这里用 (0,2,0) 权重压住 */
+     border-radius: var(--radius-pill);
+   }
    #content:focus { outline: none; }   /* 程序化聚焦正文容器时不画整页焦点框 */
    @media (prefers-reduced-motion: reduce) {
      .skip-link { transition: none; }
@@ -259,13 +265,14 @@ owner: leader-myblog-A班
    - 未聚焦时 `translateY(-200%)` 移出视口（不占布局、不可见、不拦点击）；Tab 聚焦时滑入左上角（`--card` 底、`--brand` 边、`--text` 字、胶囊 `--radius-pill`），焦点环沿用全局 2px `--link`；`--text` 对 `--card` ≥4.5（亮 15.8 / 暗 14.12）。
    - 激活（Enter/点击）：锚点 `#content` 收到焦点（`tabindex="-1"`），页面滚到正文（含 76px `scroll-padding` 偏移）；下一 Tab 进入 `#content` 内第一个可聚焦元素。
    - 滚动动画沿用 `html { scroll-behavior: smooth }`；reduced-motion 下 `transition: none`。
+   - **聚焦态圆角坑（第 1 轮测试实测）**：`base.css` 全局 `:focus-visible { border-radius: var(--radius-xs) }`（4px）在 `.skip-link` 之后、同权重 (0,1,0)，会把聚焦时的胶囊压成 4px。修复：把 `border-radius: var(--radius-pill)` 写进 `.skip-link:focus, .skip-link:focus-visible`（权重 0,2,0，见上）；**不改全局 `:focus-visible` 的既有行为**（不影响全站其它元素焦点样式）。
 
 **验收点**
 - [ ] 键盘：从地址栏按第一次 `Tab`，焦点落在 `.skip-link`，`getBoundingClientRect()` 在视口内（`top ≥ 0 && left ≥ 0 && bottom ≤ innerHeight && right ≤ innerWidth`），可见焦点环（2px `--link`）；未聚焦时 rect 在视口外（`bottom <= 0`）且不占布局、不引发 CLS。
 - [ ] 按 `Enter` 激活：`location.hash === '#content'`、`document.activeElement === #content`，页面滚到正文（`#content` 顶部进入视口，含 76px scroll-padding 偏移）；再按 `Tab` 焦点落在 `#content` 内的第一个可聚焦元素（文章链接/侧栏链接等），不再回到顶栏导航。
 - [ ] 首页（带 Hero）、文章页、`/friends/`、`/404`：`.skip-link` 均存在且是 `<body>` 首个子元素、文本「跳到正文」、`href="#content"`、目标元素存在且带 `tabindex="-1"`；375×812 同样可聚焦、不溢出。
-- [ ] 视觉：`--card` 底、`--brand` 边、`--text` 字、胶囊圆角（`var(--radius-pill)`）、`--shadow-lift`，亮/暗主题对比正常（设计师确认）；未聚焦时不遮挡页面内容/不出现横条；`z-index: 130` 高于搜索遮罩 100。
-- [ ] 源码守卫（可并入 `tokens-usage.test.ts` 源扫描或 `tokens.test.ts`）：`BaseLayout.astro` 中 `skip-link` 锚点在 `<Header` 之前且 `href="#content"`、`#content` 带 `tabindex="-1"`；`base.css` 有 `.skip-link` 与 `:focus` 规则；旧写法样本（无 skip-link）判违规。
+- [ ] 视觉：`--card` 底、`--brand` 边、`--text` 字、胶囊圆角（`var(--radius-pill)`）、`--shadow-lift`，亮/暗主题对比正常（设计师确认）；未聚焦时不遮挡页面内容/不出现横条；`z-index: 130` 高于搜索遮罩 100；**聚焦态 computed `border-radius` 必须 = `999px`（`var(--radius-pill)`），不得被全局 `:focus-visible` 的 `var(--radius-xs)` 覆盖成 4px**。
+- [ ] 源码守卫（可并入 `tokens-usage.test.ts` 源扫描或 `tokens.test.ts`）：`BaseLayout.astro` 中 `skip-link` 锚点在 `<Header` 之前且 `href="#content"`、`#content` 带 `tabindex="-1"`；`base.css` 有 `.skip-link` 与 `:focus` 规则，且 `.skip-link:focus`（或 `:focus-visible`）规则内含 `border-radius: var(--radius-pill)`（防被全局 `:focus-visible` 盖掉回退）；旧写法样本（无 skip-link / 聚焦规则缺 pill 圆角）判违规。`tokens-usage.test.ts` 反证：临时删掉聚焦规则的 `border-radius` → 该断言红（测完还原）。
 
 ---
 
