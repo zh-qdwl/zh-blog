@@ -377,6 +377,9 @@ a.tag:hover {
 @media (max-width: 640px) {
   .prose .table-scroll > table {
     min-width: 520px;
+    /* 等分列宽（设计师口径 3 列 ≈173px / 2 列 ≈260px）：auto 布局会把短列压到 51px，
+       把 tmux-guide 表 3 的「会话 / 窗口」折成 1 字/行。仅 ≤640 生效，桌面 ≥641 仍 auto。 */
+    table-layout: fixed;
   }
 }
 /* 注意：不要在这里补 scroll-margin-top！

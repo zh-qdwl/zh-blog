@@ -134,5 +134,9 @@ describe('配置 / 样式源扫描（T2）', () => {
     expect(css).toMatch(
       /@media \(max-width: 640px\)\s*\{\s*\.prose \.table-scroll > table\s*\{[^}]*min-width:\s*520px/
     );
+    // ≤640 等分列宽（T2 修正 9fea1e0：修 tmux-guide 表 3 首列被 auto 压到 51px → 1 字/行）
+    expect(css).toMatch(
+      /@media \(max-width: 640px\)\s*\{\s*\.prose \.table-scroll > table\s*\{[^}]*table-layout:\s*fixed/
+    );
   });
 });
