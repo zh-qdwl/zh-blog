@@ -159,7 +159,9 @@ owner: leader-myblog-A班
 
 **验收点**
 - [ ] `npm run build` 通过（33 页）；产物里含表格的文章（`/blog/pocket-tools/`、`/blog/tmux-guide/`、`/blog/gvm-go-version-manager/`、`/blog/hello-world/` 中凡有 `<table>` 的）HTML 中 `<table>` 均被 `<div class="table-scroll" ...>` 包住（`grep -c 'class="table-scroll"' dist/blog/pocket-tools/index.html` ≥ 1），`tabindex="0"`、`role="region"`、`aria-label` 在。
-- [ ] 375×812 打开 `/blog/pocket-tools/`：`.table-scroll` `scrollWidth > clientWidth`（可横向滚动，`scrollLeft` 可改变）；表格 computed `min-width: 520px`；首列 `td` 宽度 ≥ 150px（3 列 ≈170px），「OCR 图片转文字」不再折成「OCR 图/片转文/字」（每行 ≥6 字或整体 1–2 行）；`document.documentElement.scrollWidth <= innerWidth`（页面无横向溢出）；`scrollingElement` 仍可纵向滚动；亮/暗主题表头底色 `--bg-soft`/边框 `--border` 正常。
+- [ ] 375×812 打开 `/blog/pocket-tools/`：`.table-scroll` `scrollWidth > clientWidth`（可横向滚动，`scrollLeft` 可改变）；表格 computed `min-width: 520px`；`document.documentElement.scrollWidth <= innerWidth`（页面无横向溢出）；`scrollingElement` 仍可纵向滚动；亮/暗主题表头底色 `--bg-soft`/边框 `--border` 正常。
+- [ ] 375×812 表格不再挤成 2–4 字/行（**判据定稿，2026-12-17 架构师裁定**）：逐个 `td` 按其文本实际渲染行数判——**整段单行显示**，或折行后**每行 ≥ 6 个汉字**；不允许出现每行仅 2–4 字。实测 `pocket-tools` 列宽 135 / 242 / 142px、「OCR 图片转文字」单行（文本宽 107px，107+24 padding=131 ≤ 135）→ **判通过**；同一判据在 `/blog/tmux-guide/`、`/blog/gvm-go-version-manager/`、`/blog/hello-world/` 的表格上同样成立（任一 td 折成 2–4 字/行则仍不通过）。
+  - 说明：原「首列 `td` ≥ 150px（3 列 ≈170px）」是 520px÷3 均分估算的代理值，**不是设计硬指标**，撤回；`table-layout: auto` 按内容分配列宽（135/242/142），只要不出现 2–4 字/行即达成设计目标（设计师口径：明显好于原 ~90px/列、2–4 字/行），无需为此改代码。
 - [ ] 键盘可达：Tab 能聚焦到 `.table-scroll`（`document.activeElement` 命中），全局 `:focus-visible` 焦点环可见；左右方向键可滚动（浏览器默认行为）。
 - [ ] 桌面 1280×900 同一批文章页：表格视觉与修前一致（宽 100%、边框/内边距/表头底色不变，外层无多出双倍 margin；`.table-scroll` 无滚动条）；`hello-world` 等所有含表格文章 build 正常。
 - [ ] `npm test`：`table-wrap.test.ts` 绿 + 自检在；删掉 `astro.config.mjs` 的 `rehypePlugins` 后对应源扫描断言红（测完还原）。
