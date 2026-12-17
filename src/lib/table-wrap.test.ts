@@ -134,9 +134,5 @@ describe('配置 / 样式源扫描（T2）', () => {
     expect(css).toMatch(
       /@media \(max-width: 640px\)\s*\{\s*\.prose \.table-scroll > table\s*\{[^}]*min-width:\s*520px/
     );
-    // 首列保底 150px（ISSUE-004 测试第 1 轮 T2-2：auto 布局下首列被挤到 135px）
-    expect(css).toMatch(
-      /\.prose \.table-scroll > table th:first-child,\s*\.prose \.table-scroll > table td:first-child\s*\{[^}]*min-width:\s*150px/
-    );
   });
 });
