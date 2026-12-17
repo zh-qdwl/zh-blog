@@ -65,7 +65,8 @@
     color: var(--text-soft);
     cursor: pointer;
     box-shadow: var(--shadow);
-    transition: all 0.2s ease;
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease),
+      box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
   }
   /* hover：主题色实底 + 发光 + 图标变白（Teek 同款反馈） */
   .fa-btn:hover {

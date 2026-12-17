@@ -225,7 +225,7 @@
   background: var(--brand) !important;
   border-color: var(--brand) !important;
   color: var(--brand-ink) !important;
-  border-radius: 999px !important;
+  border-radius: var(--radius-pill) !important;
 }
 /* 禁用态（还没输入内容时 canSend 为假，element-ui 会加 is-disabled，
    1.7.19 的 el-button render 函数里就是 {"is-disabled": e.buttonDisabled}）。
@@ -302,7 +302,7 @@
   background: var(--bg-soft) !important;
   border-color: var(--border) !important;
   color: var(--text) !important;
-  border-radius: 999px !important;
+  border-radius: var(--radius-pill) !important;
 }
 .twikoo .tk-preview:hover {
   border-color: var(--brand) !important;

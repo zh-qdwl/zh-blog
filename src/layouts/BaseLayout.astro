@@ -74,13 +74,14 @@ const ogImageUrl = new URL(ogImage ?? HERO_IMAGE, Astro.site);
     <slot name="head" />
   </head>
   <body>
+    <a class="skip-link" href="#content">跳到正文</a>
     <Header transparent={hasHero} />
     <main class:list={[hasHero && 'has-hero']}>
       <!-- Hero 在 .page 之外：它要撑满 100vw，留在 max-width:1200px 的容器里
            就得靠负 margin 破格，不如直接放到容器外面 -->
       <slot name="hero" />
       <!-- id 供 Hero 底部的向下箭头锚定；偏移由 base.css 的 scroll-padding-top 统一处理 -->
-      <div class="page" id="content">
+      <div class="page" id="content" tabindex="-1">
         <div class={`page-grid layout-${layout}`}>
           {layout === 'sidebar' && <Sidebar />}
           <div class="page-main"><slot /></div>

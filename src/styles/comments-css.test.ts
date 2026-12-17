@@ -113,10 +113,10 @@ describe('Twikoo 段新规则（ISSUE-004 T1）', () => {
     ).toBe(true);
   });
 
-  it('预览按钮与发送按钮统一 999px 胶囊 + 令牌；发送/禁用态规则保留', () => {
+  it('预览按钮与发送按钮统一 999px 胶囊（ISSUE-005 起走 var(--radius-pill)）+ 令牌；发送/禁用态规则保留', () => {
     const preview = ruleBySelector(rules, '.twikoo .tk-preview');
     expect(preview, '应有 .twikoo .tk-preview 规则').toBeTruthy();
-    expect(hasDecl(preview, 'border-radius: 999px !important')).toBe(true);
+    expect(hasDecl(preview, 'border-radius: var(--radius-pill) !important')).toBe(true);
     expect(hasDecl(preview, 'background: var(--bg-soft) !important')).toBe(true);
     expect(hasDecl(preview, 'border-color: var(--border) !important')).toBe(true);
     expect(hasDecl(preview, 'color: var(--text) !important')).toBe(true);
@@ -127,7 +127,7 @@ describe('Twikoo 段新规则（ISSUE-004 T1）', () => {
     // 不动 .tk-send 及禁用态
     const send = ruleBySelector(rules, '.twikoo .tk-send');
     expect(send, '原有 .tk-send 规则应保留').toBeTruthy();
-    expect(hasDecl(send, 'border-radius: 999px !important')).toBe(true);
+    expect(hasDecl(send, 'border-radius: var(--radius-pill) !important')).toBe(true);
     const disabled = ruleBySelector(rules, '.twikoo .tk-send.is-disabled');
     expect(disabled, '原有 .tk-send.is-disabled 规则应保留').toBeTruthy();
   });

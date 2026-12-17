@@ -81,10 +81,16 @@
   /* 统一过渡曲线与时长 */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dur: 220ms;
+  --dur-fast: 150ms;     /* 短交互反馈（hover / 边框色等），替代写死的 0.12s / 0.15s */
+  --dur-slow: 320ms;     /* 慢过渡（如 TOC 指示条 0.32s） */
 
   /* 结构 */
+  --radius-xs: 4px;      /* 圆角阶梯：xs 4 / sm 8 / md 10 / 默认 --radius 12 / card 16 / pill 999 */
+  --radius-sm: 8px;
+  --radius-md: 10px;
   --radius: 12px;
   --radius-card: 16px;
+  --radius-pill: 999px;
   --maxw-page: 1200px;
   --maxw-prose: 720px;
   --sidebar-w: 260px;

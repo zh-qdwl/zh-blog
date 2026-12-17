@@ -129,7 +129,7 @@ const firstLine = HERO_TAGLINES[0] ?? '';
     display: none;
     position: absolute;
     inset: -0.22em -0.55em;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     /* 68% 与 tokens.test.ts 的 HERO_WRAP_ALPHA 同值同步 */
     background: color-mix(in srgb, var(--hero-halo) 68%, transparent);
     backdrop-filter: blur(4px);
@@ -199,7 +199,7 @@ const firstLine = HERO_TAGLINES[0] ?? '';
     z-index: 1;
     display: inline-flex;
     padding: 6px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     color: var(--hero-ink);
     animation: hero-bob 2.2s var(--ease) infinite;
   }

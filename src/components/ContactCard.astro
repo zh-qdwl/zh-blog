@@ -125,7 +125,7 @@ const mailto = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${en
     min-width: 0;
     padding: 9px 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     background: var(--card);
     font-size: 0.88rem;
     overflow-x: auto;
@@ -135,12 +135,12 @@ const mailto = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${en
     flex: none;
     padding: 9px 14px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     background: var(--card);
     color: var(--text);
     font-size: 0.85rem;
     cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease;
+    transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
   }
   .contact-copy:hover:not(:disabled) {
     border-color: var(--brand);
@@ -156,12 +156,12 @@ const mailto = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${en
     gap: 8px;
     padding: 10px 18px;
     border: 1px solid var(--brand);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     background: var(--brand-soft);
     color: var(--link);
     font-size: 0.88rem;
     font-weight: 600;
-    transition: background-color 0.15s ease;
+    transition: background-color var(--dur-fast) var(--ease);
   }
   .contact-btn:hover {
     background: var(--brand);

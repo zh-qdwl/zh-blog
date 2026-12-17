@@ -145,7 +145,7 @@ main.has-hero > .page {
   gap: 6px;
   color: var(--text-soft);
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 0.95rem;
   white-space: nowrap;
   transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
@@ -194,7 +194,7 @@ main.has-hero > .page {
   list-style: none;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-lift);
   opacity: 0;
   visibility: hidden;
@@ -223,7 +223,7 @@ main.has-hero > .page {
 .nav-menu a {
   display: block;
   padding: 7px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--text-soft);
   font-size: 0.92rem;
   white-space: nowrap;
@@ -295,7 +295,7 @@ main.has-hero > .page {
 .mobile-nav a {
   display: block;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 0.98rem;
 }
@@ -314,11 +314,11 @@ main.has-hero > .page {
   width: 36px;
   height: 36px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-soft);
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 .icon-btn:hover {
   color: var(--text);
@@ -362,6 +362,18 @@ main.has-hero > .page {
   color: var(--link);
   text-decoration: none;
 }
+/* 触控目标 ≥40×40（ISSUE-005 P3-2 设计师口径）：仅 ≤640 加高命中区，桌面外观不变 */
+@media (max-width: 640px) {
+  .footer-links a,
+  .footer-social a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 4px;
+  }
+}
 
 /* ===== 响应式 ===== */
 /* TOC 空间不足时隐藏，正文占满 */
@@ -397,6 +409,10 @@ main.has-hero > .page {
   }
   .sidebar > .widget-profile {
     order: -1;
+    /* 768 单列下不再拉成整宽空卡：限宽 420px 居中（≤640 自然 < 420 不变） */
+    width: 100%;
+    max-width: 420px;
+    margin-inline: auto;
   }
 }
 
