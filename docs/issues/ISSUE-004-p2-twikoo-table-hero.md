@@ -145,23 +145,30 @@ owner: leader-myblog-A班
    }
    @media (max-width: 640px) {
      .prose .table-scroll > table {
-       min-width: 520px;       /* 窄屏兜底列宽：3 列 ≈ 170px/列，标题不折成 2–4 字/行 */
+       min-width: 520px;       /* 窄屏兜底总宽 */
+       table-layout: fixed;    /* 等分列宽：3 列 ≈173px / 2 列 ≈260px（对齐设计师口径）；
+                                  防 auto 布局把短列压到 51px（tmux-guide 表3「会话」→ 会/话 1 字/行） */
      }
    }
    ```
-   - `.prose table` 原 `width:100%; border-collapse; font-size:.92rem` 保留（嵌套在容器内仍生效）；桌面宽度下表宽仍 100% 容器、布局与修前一致；窄屏由容器内部横向滚动，页面本身不横向溢出。`table-scroll` 可键盘聚焦（`tabindex=0`），焦点环走全局 `:focus-visible`（`base.css:64-66`），无需新增样式。
+   - `.prose table` 原 `width:100%; border-collapse; font-size:.92rem` 保留（嵌套在容器内仍生效）；桌面 ≥641px **不加** `table-layout: fixed`，仍 auto、宽 100% 容器、布局与修前一致；窄屏由容器内部横向滚动，页面本身不横向溢出。`table-scroll` 可键盘聚焦（`tabindex=0`），焦点环走全局 `:focus-visible`（`base.css:64-66`），无需新增样式。
+   - 若单元格里出现超长不可断 token 溢出（fixed 布局下），可给 `.prose .table-scroll th, td` 加 `overflow-wrap: anywhere`（按需；当前 4 篇文章无此情况）。
    - 若设计师口径选「窄屏表格转卡片」：需另行给每个 `td` 注入 `data-label`（插件从整张表的表头列推导）并按 `<640px` 改 `display:block` 样式——方案与验收另补，本页默认按横向滚动落地。
 
 **守卫 / 回归断言（新增 `src/lib/table-wrap.test.ts`，带自检）**
 - 纯函数：构造最小 hast（`root → paragraph(table)`）跑 `wrapTables`，断言 `table` 被包进一个 `div.table-scroll`，属性含 `tabIndex: 0`、`role: 'region'`、`ariaLabel` 非空；表格原有 `thead/tbody/tr/th/td` 内容原样保留、不被改动；已包过的树再跑一次不重复嵌套（幂等）；非 table 节点原样。
-- 源扫描 `astro.config.mjs` 含 `rehypePlugins` 且引用 `rehypeTableWrap`；`base.css` 含 `.prose .table-scroll` 与 `@media (max-width: 640px)` 下的 `min-width: 520px`。
+- 源扫描 `astro.config.mjs` 含 `rehypePlugins` 且引用 `rehypeTableWrap`；`base.css` 含 `.prose .table-scroll` 与 `@media (max-width: 640px)` 下的 `min-width: 520px` **和 `table-layout: fixed`**。
 - 自检：把未包 table 的原始树喂给「断言已包」的检查函数必须判失败（证明断言有效）。
 
 **验收点**
 - [ ] `npm run build` 通过（33 页）；产物里含表格的文章（`/blog/pocket-tools/`、`/blog/tmux-guide/`、`/blog/gvm-go-version-manager/`、`/blog/hello-world/` 中凡有 `<table>` 的）HTML 中 `<table>` 均被 `<div class="table-scroll" ...>` 包住（`grep -c 'class="table-scroll"' dist/blog/pocket-tools/index.html` ≥ 1），`tabindex="0"`、`role="region"`、`aria-label` 在。
-- [ ] 375×812 打开 `/blog/pocket-tools/`：`.table-scroll` `scrollWidth > clientWidth`（可横向滚动，`scrollLeft` 可改变）；表格 computed `min-width: 520px`；`document.documentElement.scrollWidth <= innerWidth`（页面无横向溢出）；`scrollingElement` 仍可纵向滚动；亮/暗主题表头底色 `--bg-soft`/边框 `--border` 正常。
-- [ ] 375×812 表格不再挤成 2–4 字/行（**判据定稿，2026-12-17 架构师裁定**）：逐个 `td` 按其文本实际渲染行数判——**整段单行显示**，或折行后**每行 ≥ 6 个汉字**；不允许出现每行仅 2–4 字。实测 `pocket-tools` 列宽 135 / 242 / 142px、「OCR 图片转文字」单行（文本宽 107px，107+24 padding=131 ≤ 135）→ **判通过**；同一判据在 `/blog/tmux-guide/`、`/blog/gvm-go-version-manager/`、`/blog/hello-world/` 的表格上同样成立（任一 td 折成 2–4 字/行则仍不通过）。
-  - 说明：原「首列 `td` ≥ 150px（3 列 ≈170px）」是 520px÷3 均分估算的代理值，**不是设计硬指标**，撤回；`table-layout: auto` 按内容分配列宽（135/242/142），只要不出现 2–4 字/行即达成设计目标（设计师口径：明显好于原 ~90px/列、2–4 字/行），无需为此改代码。
+- [ ] 375×812 打开 `/blog/pocket-tools/`：`.table-scroll` `scrollWidth > clientWidth`（可横向滚动，`scrollLeft` 可改变）；表格 computed `min-width: 520px`、`table-layout: fixed`、三列等宽 ≈173px（±2）；`document.documentElement.scrollWidth <= innerWidth`（页面无横向溢出）；`scrollingElement` 仍可纵向滚动；亮/暗主题表头底色 `--bg-soft`/边框 `--border` 正常。
+- [ ] 375×812 表格不再挤成 2–4 字/行（**判据修订 2026-12-17，替代上一条裁定**）：逐个 `td` 按其文本实际渲染行数（Range 行聚类）判——
+  - **整段单行** → 通过（不要求行宽下限）；
+  - **折行** → **除最后一行外**每行非空白字符数 ≥ 6，且不允许整格每行 ≤ 4 字（尤其 1 字/行）；**最后一行允许自然变短**（如长句尾行「可复制」「OCR」「板」，属正常折行，不再判失败）。
+  - 前提：`≤640px` 用 `table-layout: fixed` 等分列宽（3 列 ≈173px / 2 列 ≈260px，与设计师口径「3 列各 ≈173、2 列各 ≈260」一致），修掉 auto 布局把 `tmux-guide` 表 3 首列压到 51px 的 1 字/行。
+  - 实测对照：`pocket-tools` 3 列 ≈173px，「OCR 图片转文字」单行、长句行宽 ≥6 字、尾行可短 → 通过；`tmux-guide` 表 3 首列 ≈260px，`会话/窗口/窗格/其他` **单行** → 通过；`gvm`、`hello-world` 2 列 ≈260px 全部单行 → 通过。
+  - 说明：此前「首列 td ≥150px」为均分估算代理值已撤回；「折行后每行 ≥6 汉字」因误伤正常尾行（pocket-tools 6 个 td）且未实测 tmux-guide 表 3，亦一并修订为上述「非末行 ≥6 字符、末行可短」。
 - [ ] 键盘可达：Tab 能聚焦到 `.table-scroll`（`document.activeElement` 命中），全局 `:focus-visible` 焦点环可见；左右方向键可滚动（浏览器默认行为）。
 - [ ] 桌面 1280×900 同一批文章页：表格视觉与修前一致（宽 100%、边框/内边距/表头底色不变，外层无多出双倍 margin；`.table-scroll` 无滚动条）；`hello-world` 等所有含表格文章 build 正常。
 - [ ] `npm test`：`table-wrap.test.ts` 绿 + 自检在；删掉 `astro.config.mjs` 的 `rehypePlugins` 后对应源扫描断言红（测完还原）。
