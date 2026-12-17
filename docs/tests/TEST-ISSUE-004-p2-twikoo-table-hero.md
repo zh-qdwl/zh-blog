@@ -6,7 +6,7 @@ owner: 测试工程师
 涉及: [my-blog]
 负责人: zhanghao
 环境: 本机 + 合入后生产地址（https://blog.zhgyx.dpdns.org/）
-各仓 commit: my-blog@d66ea0a（分支 fix/ISSUE-004-p2-twikoo-table-hero）
+各仓 commit: my-blog@f674fba（分支 fix/ISSUE-004-p2-twikoo-table-hero；被测代码同 d66ea0a，a92c258 已 revert）
 来源引用:
   - docs/issues/ISSUE-004-p2-twikoo-table-hero.md（含架构师 87ca719「修复方向与验收点」）
 ---
@@ -48,7 +48,7 @@ ISSUE-004 的三条 P2：**T1** Twikoo 评论区控件圆角/按钮形态/页脚
 | T1-4 | `comments-css.test.ts` 守卫与反证（T1） | 无 | ① `npm test` 看新增守卫：posture（Twikoo 段每条声明 `!important`、每条选择器以 `.twikoo` 开头）、新规则存在性（prepend 圆角 / 相邻 input 右圆角 / tk-preview 999px+bg-soft / tk-footer text-soft）、无裸色值；自检样本（缺 `!important`、非 `.twikoo` 选择器、含 `#999` 判违规）；② **反证**：临时删掉任一新规则的 `!important` 跑 `npx vitest run src/styles/comments-css.test.ts` 必须红，还原后绿 | 守卫三类断言齐全、自检有效；对删 `!important`/旧写法敏感；`npm test` 全绿 | ✅ 通过（第 1 轮） |
 | T1-5 | Twikoo 表单交互回归（T1） | 无 | 表单输入昵称/邮箱/网址/正文（字数计数变化）、点「预览」切换、发送禁用/可点态、聚焦输入框边框色；亮/暗、375 截图；确认 Twikoo 版本号未改 | 交互正常；聚焦边框 `--brand`；按钮禁用/可点态正常；布局无错位/溢出；不改 Twikoo 版本/结构/间距/字号 | ✅ 通过（第 1 轮） |
 | T2-1 | 构建产物：表格被 `.table-scroll` 包裹（T2） | 无 | `npm run build` 后查含表格的文章 HTML（`pocket-tools`、`tmux-guide`、`gvm-go-version-manager`、`hello-world`）：`grep -c 'class="table-scroll"' dist/blog/pocket-tools/index.html`；查 wrapper 的 `tabindex="0"`、`role="region"`、`aria-label`；核对表头/单元格原样保留、无重复嵌套 | 产物中所有 `<table>` 均被 `<div class="table-scroll" tabindex="0" role="region" aria-label="…">` 包住（pocket-tools ≥1）；内部 thead/tbody/tr/th/td 原样；不重复包 | ✅ 通过（第 1 轮） |
-| T2-2 | 375×812 表格可横滚、不再挤成 2–4 字/行（T2） | 无 | 375×812 亮/暗 `/blog/pocket-tools/`：量 `.table-scroll` `scrollWidth/clientWidth`、设 `scrollLeft` 可改变；表格 computed `min-width`（520px）；首列 td 宽（≥150）；「OCR 图片转文字」格行数/每行字数；`document.documentElement.scrollWidth <= innerWidth`；`scrollingElement` 仍纵向可滚；截图 | `.table-scroll` 可横向滚动（`scrollWidth > clientWidth`、`scrollLeft` 可改）；表格 `min-width: 520px`、td 宽 ≥150px；单元格不再折成 2–4 字/行（整体 1–2 行或每行 ≥6 字）；页面无横向溢出；亮/暗可读 | ❌ 不通过（第 1 轮）：首列 td 宽 135px < 150px；其余项通过，见结果 |
+| T2-2 | 375×812 表格可横滚、不再挤成 2–4 字/行（T2） | 无 | 375×812 亮/暗 `/blog/pocket-tools/`：量 `.table-scroll` `scrollWidth/clientWidth`、设 `scrollLeft` 可改变；表格 computed `min-width`（520px）；首列 td 宽（≥150）；「OCR 图片转文字」格行数/每行字数；`document.documentElement.scrollWidth <= innerWidth`；`scrollingElement` 仍纵向可滚；截图 | `.table-scroll` 可横向滚动（`scrollWidth > clientWidth`、`scrollLeft` 可改）；表格 `min-width: 520px`、td 宽 ≥150px；单元格不再折成 2–4 字/行（整体 1–2 行或每行 ≥6 字）；页面无横向溢出；亮/暗可读 | ❌ 不通过（第 1 轮：首列 150px 代理判据；第 2 轮：新判据下 pocket-tools 6 个 td 尾行 1–4 汉字、tmux-guide 首列 1 字/行，仍不通过——见结果） |
 | T2-3 | 表格键盘可达（T2） | 无 | 375/1280 下 Tab 到 `.table-scroll`：`document.activeElement` 命中、`focus-visible` 焦点环可见；按 ArrowRight 检查 `scrollLeft` 变化（或滚轮）；核对 `tabindex=0`、`role=region`、`aria-label` | Tab 可聚焦 `.table-scroll`，焦点环走全局 `:focus-visible`；左右方向键可滚动；ARIA 属性齐全 | ✅ 通过（第 1 轮） |
 | T2-4 | 桌面 1280 表格回归与其它文章（T2） | 无 | 1280×900 亮/暗 `/blog/pocket-tools/`、`/blog/tmux-guide/`：量表格宽、外边距（容器 margin 1.2em、表 margin 0，不双倍）、滚动条是否出现、表头底/边框；对比修前观感；`npm run build` 33 页含表格文章全出 | 桌面表格宽 100%、边框/内边距/表头 `--bg-soft` 与修前一致；`.table-scroll` 无多余滚动条/双倍 margin；全部含表格文章构建正常 | ✅ 通过（第 1 轮） |
 | T2-5 | `table-wrap.test.ts` 纯函数/源扫描与反证（T2） | 无 | ① `npm test` 看新增 `table-wrap.test.ts`：`wrapTables` 将 table 包入 `div.table-scroll`（`tabIndex:0`、`role:'region'`、`ariaLabel` 非空）、内容保留、幂等（再跑不重复嵌套）、非 table 原样；源扫描 `astro.config.mjs` 含 `rehypePlugins`+`rehypeTableWrap`、`base.css` 含 `.prose .table-scroll` 与 `@media (max-width: 640px)` 的 `min-width: 520px`；自检（未包 tree 喂「已包」检查必须失败）；② **反证**：临时删 `astro.config.mjs` 的 `rehypePlugins` 行对应源扫描断言必须红，还原后绿 | 断言齐全、自检有效、对删插件写法敏感；`npm test` 全绿 | ✅ 通过（第 1 轮） |
@@ -88,6 +88,18 @@ ISSUE-004 的三条 P2：**T1** Twikoo 评论区控件圆角/按钮形态/页脚
 - **G2**：待换版后线上复核。
 
 **通过率：15 / 16；不通过 1 条：T2-2（首列 td 135px < 150px），无被阻塞用例；归 `my-blog` 前端工程师（`src/styles/base.css`）并请架构师确认该数值判据是否维持。**
+
+## 结果 · 第 2 轮（T2-2 按新判据复测，分支 fix/ISSUE-004-p2-twikoo-table-hero @ f674fba，被测代码同 d66ea0a）
+
+- 新判据（issue 68b4876 / PR #7 评论 7793248624）：**逐个 `td` 按实际渲染行数**——整段单行，或折行后**每行 ≥ 6 个汉字**，不允许每行仅 2–4 字；覆盖 375×812 的 4 篇含表格文章（pocket-tools / tmux-guide / gvm / hello-world）。
+- 代码未改：`git diff d66ea0a..f674fba -- src astro.config.mjs` 为空（a92c258 加的首列保底 150px 已由 f674fba revert）；门禁复跑：`npm test` **13 文件 / 190 通过** · `npm run build` **33 页** · `npm run check` **0 errors / 0 warnings / 8 hints**。
+- 逐篇测量（375×812，逐字符 Range 取行、按行聚类；证据 `~/.config/alma/scratch/issue004-evidence/t22-lines.json` + 截图 `T2-2-*-375.png`）：
+  - **pocket-tools ❌**：18 个 `td`，6 个折行 `td` 的尾行 < 6 汉字/行：`拍照/选图 → 识别印刷体 → 文字` / `可复制`(3 汉字)；`云函数代理百度` / `OCR`(0)；`图片压缩 / 格式` / `转换`(2)；`调质量或尺寸 → 导出，JPG ⇄` / `PNG`(0)；`简约 / 双语 / 黑白 三套 Word 模` / `板`(1)；`文字或图片水印，可拖拽定位，` / `实时预览`(4)。（「OCR 图片转文字」确为单行 ✓）
+  - **tmux-guide ❌**：38 个 `td`；表 3 首列宽仅 **51px**（内容宽 ~27px）——`会话`→`会`/`话`、`窗口`→`窗`/`口`、`窗格`→`窗`/`格`、`其他`→`其`/`他`（**每行 1 个汉字**）；另有 `…` / `关闭`(2 汉字) 尾行。截图 `T2-2-tmux-guide-table3-375.png`。
+  - **gvm ✅**：14 个 `td` 全部单行。**hello-world ✅**：6 个 `td` 全部单行。
+  - 四篇均：`.table-scroll` `scrollWidth 520 > clientWidth 309`、`scrollLeft` 0→60 可滚、`document.documentElement.scrollWidth 375 == innerWidth`。
+- **判定：T2-2 仍 ❌ 不通过（第 2 轮）**；不阻塞其他用例；其余 15 条结论沿用第 1 轮（代码未改）。
+- 归属：`my-blog` 前端工程师（`src/styles/base.css` 表格列宽：tmux-guide 表 3 首列需保底、pocket-tools 折行尾行需控制）；并请架构师复核「同一判据在 tmux-guide 同样成立」的结论——实测表 3 首列 51px 不成立。
 
 ## 未覆盖 / 风险
 
