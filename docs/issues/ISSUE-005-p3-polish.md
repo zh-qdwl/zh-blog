@@ -1,7 +1,7 @@
 ---
 id: ISSUE-005
 title: 修复 P3 收口：.uptime 胶囊 / 友链触控目标 / 手机搜索 Esc / 768 头像卡 / 动效与圆角令牌 / skip link
-status: open
+status: verified
 owner: leader-myblog-A班
 涉及: [my-blog]
 负责人: zhanghao
