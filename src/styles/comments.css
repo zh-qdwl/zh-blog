@@ -278,3 +278,39 @@
   border-bottom: 1px solid var(--border) !important;
   padding-bottom: 1rem !important;
 }
+
+/* 输入组前置标签（昵称 / 邮箱 / 网址）：element-ui 的 .el-input-group__prepend 默认是
+   灰底（#F5F7FA）+ 小圆角 4px 0 0 4px，和上面统一 12px 的输入框拼不成一颗圆角。
+   这里把左端也做成 --radius，相邻输入框只保留右端圆角，两端拼成整颗圆角输入组。
+   底色 / 边框 / 文字全走本站令牌（--text-soft 对 --bg-soft 亮暗都 ≥4.5，tokens.test.ts 的 pairs 守着）。 */
+.twikoo .el-input-group__prepend {
+  background: var(--bg-soft) !important;
+  border-color: var(--border) !important;
+  color: var(--text-soft) !important;
+  border-radius: var(--radius) 0 0 var(--radius) !important;
+}
+/* 相邻兄弟选择器权重 (0,3,0) 高于上面 .el-input__inner 的 (0,2,0)：
+   左端被标签占掉，输入框只保留右端圆角，拼起来才是一整颗。 */
+.twikoo .el-input-group__prepend + .el-input__inner {
+  border-radius: 0 var(--radius) var(--radius) 0 !important;
+}
+
+/* 预览按钮：element-ui 默认小方块（约 3px 圆角 + 灰底），和同排 .tk-send 的 999px 胶囊
+   是两种形状。这里统一成胶囊 + 本站令牌（--text 对 --bg-soft 亮暗都 ≥4.5）。
+   .tk-send 及 .tk-send.is-disabled 的两条规则在上面，不动。 */
+.twikoo .tk-preview {
+  background: var(--bg-soft) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+  border-radius: 999px !important;
+}
+.twikoo .tk-preview:hover {
+  border-color: var(--brand) !important;
+}
+
+/* 页脚（Powered by Twikoo）：Twikoo 自带 color: #999999，对白底只有 2.85:1（暗色 6.57 过）。
+   改用 --text-soft（对 --bg / --card 亮 5.45 / 暗 6.64），页脚里的链接仍由上面的
+   .twikoo a → --link 规则接管。 */
+.twikoo .tk-footer {
+  color: var(--text-soft) !important;
+}
