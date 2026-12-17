@@ -44,7 +44,7 @@ owner: leader-myblog-A班
 ## 修复方向与验收点
 
 > 架构师落笔（2026-12-17）。行号以 `5a3aabe`（= master `8596319` + 本 issue 文档）为准。
-> **设计师口径**（触控目标最小尺寸、`.uptime` 形态 fit-content vs 分格卡、768 头像卡做法、手机搜索 Esc 隐藏方式）在 PR #8 评论定；本页先给**可落地默认值**。设计师口径不同时换数值/方案，**验收底线不变**：P3-1 胶囊按内容收紧不再撑满空条；P3-2 移动端触控目标达最小尺寸（默认 40×40，沿用 ISSUE-001 A7 口径）；P3-3 窄屏/触屏不显示 Esc；P3-4 768 头像卡不再拉成 728px 空宽；P3-5 时长/圆角走令牌且守卫能拦旧写法；P3-6 skip link 键盘可达、聚焦可见。
+> **设计师口径已定稿**（PR #8 评论 7796902872）：P3-1～P3-4 与本页默认一致（采用默认）；P3-5 令牌与迁移映射按下文「设计师定稿」为准（`--dur-fast 150ms` / `--dur 220ms` 保留 / `--dur-slow 320ms`；`--radius-xs 4` / `--radius-sm 8` / `--radius-md 10` / `--radius 12` 保留 / `--radius-card 16` 保留 / `--radius-pill 999`；14px→`--radius-card`、7px→`--radius-sm`、6/5/4/2px→`--radius-xs`、999px→`--radius-pill`；只迁移 transition 不碰 animation）；P3-6 skip link 视觉按设计师附注（`z-index:130`、胶囊 `--radius-pill`、`:focus` 显形、激活后聚焦 `#content`）。验收底线不变。
 > 不纳入本 ISSUE：`.pet-current` 的 `aria-live`（ISSUE-003 已做）；REQ-001 的加载中/失败兜底；换 Hero 图；圆角 2/4/5/6/7px 与 `999px`/`50%` 不在本批令牌化（`8/10/12/14/16` 才是本次口径；`12`/`16` 已有 `--radius` / `--radius-card`）。
 
 ### 总约束（六题都适用）
@@ -67,24 +67,24 @@ owner: leader-myblog-A班
     display: flex;
     align-items: center;
     justify-content: center;
-    flex-wrap: wrap;          /* 窄屏内容放不下时换行，不溢出 */
     gap: 6px;
     width: fit-content;
     max-width: 100%;
     margin: 0 auto 24px;      /* 胶囊按内容宽居中，上下留白与修前一致 */
     padding: 10px 16px;
-    border-radius: 999px;
+    border-radius: 999px;     /* 或 var(--radius-pill)（P3-5） */
     color: var(--text-soft);
     font-size: 0.88rem;
   }
   ```
-- 不动 DOM/脚本/`tabular-nums`/数字更新逻辑/`.dot`；不改 `--pet-safe` 等别处样式。
-- 若设计师选「分格数据卡」：按设计师给出的 DOM 与样式口径替换本条，验收仍看「不再有整条空胶囊、内容宽贴合、375 不溢出、数字每秒更新正常」。
+  - 设计师实测同值：1280 与 375 均为 **295×46** 居中（原 868×46 通栏），375 容器 343 单行放得下。
+  - 极窄 320px（可选、不加可接受）：`@media (max-width: 340px) { .uptime { padding: 8px 10px; border-radius: var(--radius); } }`（折行时避免 70px 高椭圆）。
+  - 其余 `display:flex; align-items:center; justify-content:center; gap:6px; padding:10px 16px; font-size:.88rem` 与 `.dot`/`strong` 不动；不做分格数据卡、不新增令牌/结构/动效；`.dot` 维持静态（不补呼吸动画）。
 
 **验收点**
-- [ ] 1280×900 首页亮/暗：`.uptime` `getBoundingClientRect().width` 按内容收紧（≤ 340px；修前 ~868px），不再有整条空白胶囊；左右居中（`left` 与右侧剩余空间差 ≤2px，或按设计师口径）；上下间距不变（下边距 24px）。
-- [ ] 375×812 首页：`.uptime` 宽 ≤ 容器宽（343px）、无横向溢出（`scrollWidth <= innerWidth`）、数字仍每秒更新（秒位变化）；`flex-wrap` 生效不裁切。
-- [ ] `.dot` / 文字颜色 `--text-soft` / 数字 `--link` / `tabular-nums` 与修前一致；亮/暗观感由设计师确认。
+- [ ] 1280×900 首页亮/暗：`.uptime` `getBoundingClientRect().width` 按内容收紧（≤340px，设计师实测 295×46；修前 ~868px），不再有整条空白胶囊；左右居中（卡中心≈父容器中心 ±2px）；下边距 24px。
+- [ ] 375×812 首页：`.uptime` 宽 ≤ 容器宽（343px，实测 295×46）、无横向溢出（`scrollWidth <= innerWidth`）、数字仍每秒更新（秒位变化）；不裁切。
+- [ ] `.dot` / 文字颜色 `--text-soft` / 数字 `--link` / `tabular-nums` 与修前一致；亮/暗观感由设计师确认（设计师口径：不做数据卡、不加动效）。
 
 ---
 
@@ -92,33 +92,39 @@ owner: leader-myblog-A班
 
 **现状**：`FriendInfoCode.astro:131-174` `.fmt-tab` 实测 54×26、`.fmt-copy` 52×31（≤640 时 padding/font 还被压小）；`layout.css:356-359` 页脚 `.footer-links a, .footer-social a` 是纯 inline 文字，高度 ~24px。沿用 ISSUE-001 A7 的项目口径：**≤640px 可点目标命中区最小 40×40 CSS px**（设计师若给更高口径如 44，取大值）。
 
-**修复方向**
-- `FriendInfoCode.astro` `@media (max-width: 640px)` 内（现有 200-208 行块）：
+**修复方向（设计师口径定稿，≤640px；桌面 >640 全部尺寸/样式不变）**
+- `FriendInfoCode.astro` 的 `@media (max-width: 640px)` 块内（现有 200-208 行块）：
   ```css
-  .fmt-tabs { gap: 8px; }                 /* 相邻命中区不挤在一起 */
-  .fmt-tab,
+  .fmt-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 12px;        /* 保留 0.76rem 字号；圆角按 P3-5 由 7px → var(--radius-sm) */
+  }
   .fmt-copy {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-height: 40px;
-    min-width: 40px;
+    padding: 0 12px;        /* 原 margin-left:auto 保留 */
   }
   ```
-  `.fmt-tab` 保持现有 `padding: 5px 9px; font-size: 0.76rem`（或设计师口径），`.fmt-copy` 的 `margin-left: auto` 保留；桌面 >640 不改。
-- `layout.css` `@media (max-width: 640px)` 内加：
+  `.fmt-tabs` 的 `align-items:center; gap:4px` **不改**（设计师实测三 tab + 复制一行约 252px < 343px 放得下）；`.fmt-tab` 宽度约 54/80/60、`.fmt-copy` 约 50px，均 ≥40；不缩字号、不改选中样式/焦点环/复制逻辑。
+- `layout.css` `@media (max-width: 640px)` 内：
   ```css
   .footer-links a,
   .footer-social a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 40px;
     min-width: 40px;
+    min-height: 40px;
+    padding: 0 4px;
   }
   ```
-  页脚容器 `.footer-links/.footer-social` 的 `gap: 16px` 保留（水平命中区不重叠）；竖排 footer 高度自然增加可接受。
-- 不改其余 tab / 复制逻辑 / 文案。
+  页脚容器 `.footer-links/.footer-social` 的 `gap: 16px` 保持；「归档/分类/标签」2 字宽 28+8 经 min-width 补到 40，GitHub/Email/RSS 自然 ≥40；窄屏换行不溢出。
+- 不改文案/字号/颜色/焦点环。
 
 **验收点**
 - [ ] 375×812 `/friends/`：`.fmt-tab`、`.fmt-copy` 全部 `rect.width ≥ 40 && rect.height ≥ 40`；三个格式 tab 可依次点切换、`复制` 可点（复制逻辑不回归）；按钮文字不换行/不溢出容器；亮/暗观感正常（设计师确认）。
@@ -131,15 +137,15 @@ owner: leader-myblog-A班
 
 **现状**：`SearchPanel.astro:22` `<kbd>Esc</kbd>` 在窄屏/触屏没有键盘可关，占位还容易误导。
 
-**修复方向（默认：窄屏 + 无 hover 触屏隐藏 kbd，保留 Esc 键盘关闭能力）**
+**修复方向（设计师口径定稿：`@media (max-width: 640px), (hover: none)` 下隐藏 `.field kbd`，不加关闭按钮）**
 - `SearchPanel.astro` `<style>` 末尾加：
   ```css
-  @media (max-width: 640px), (hover: none) and (pointer: coarse) {
-    kbd { display: none; }
+  @media (max-width: 640px), (hover: none) {
+    .field kbd { display: none; }
   }
   ```
-  （`kbd` 是 scoped 的，只命中搜索面板这颗 `Esc`，不影响他处；`Esc` 的 `document.keydown` 关闭逻辑不动；桌面键盘用户仍看到提示。）
-- 设计师若定「换成关闭按钮」：按新口径另加按钮（可点关闭，焦点管理按现有 `close()`），本次默认先隐藏。
+  - 条件同时覆盖「窄窗口」与「无 hover 设备」，与 ISSUE-003 的 `hover:none` 语言一致（不需要 `(pointer: coarse)`）；只隐藏 `kbd`，`.field` 的 padding/gap、放大镜、input 不变。
+  - **不加额外关闭按钮**：手机点遮罩 / 点搜索触发按钮可关闭，`input type=search` 自带清空；`kbd` 本就不承载交互。`Esc` 的 `keydown` 关闭逻辑不动；≥641 桌面鼠标窗口仍保留 `Esc` 提示。
 
 **验收点**
 - [ ] 375×812（亮/暗）打开搜索面板：`kbd` computed `display === 'none'`（不可见、不占位），输入框宽度不被挤压；桌面 1280×900 仍显示 `Esc` 键样式；768 触屏（`hover:none`）同样隐藏。
@@ -151,17 +157,18 @@ owner: leader-myblog-A班
 
 **现状**：`layout.css:372-394` `@media (max-width: 960px)` 把 `.sidebar` 设成 `display: contents`，`.sidebar > .widget-profile` 成为单列网格的整宽项（768 下 728px），内容只是居中头像+名字，显得空。
 
-**修复方向（默认：限宽 420px 居中；设计师口径若「改横排」按其 DOM/样式另做）**
-- `layout.css` 的 `@media (max-width: 960px)` 块内，`.sidebar > .widget-profile` 加：
+**修复方向（设计师口径定稿：≤960 限宽 `max-width: 420px` 居中，不做横排）**
+- `layout.css` 的 `@media (max-width: 960px)` 块内，`.sidebar > .widget-profile`（现有 `order:-1` 处）加：
   ```css
   .sidebar > .widget-profile {
     order: -1;
     width: 100%;
     max-width: 420px;
     margin-inline: auto;
+    /* 若 grid 对齐不生效再加 justify-self: center; */
   }
   ```
-- 其它侧栏卡片仍整宽（不改 `display: contents`/`order` 逻辑）；≤640 手机卡片宽 343 < 420 自然不变；≥961 桌面侧栏 260px 不变。
+- 其它侧栏卡片仍整宽（不改 `display: contents`/`order` 逻辑）；≤640 手机卡片宽 343 < 420 自然不变；≥961 桌面侧栏 260px 不变；卡内 padding/头像/链接居中样式全部不动。
 
 **验收点**
 - [ ] 768×1024 任意侧栏页（`/`、`/blog/`）：`.widget-profile` `rect.width ≤ 420px` 且水平居中（左右边距相等 ±2px）；不再拉成 ~728px 空卡；头像/名字/社交图标排版正常（设计师看截图）。
@@ -177,32 +184,37 @@ owner: leader-myblog-A班
 - 圆角：`border-radius` 写死 `8px` / `10px` / `12px` / `14px` 共 21 处、分布在 14 个文件（`ContactCard`、`FriendApply`、`FriendInfoCode`、`FriendLinks`、`SearchPanel`、`Toc`、`widgets/*`、`archive.astro`、`base.css`、`layout.css`）；`12` / `16` 已有令牌 `--radius` / `--radius-card`，`8/10/14` 无令牌。
 
 **修复方向**
-1. `src/styles/tokens.css` `:root` 的 `--radius` / `--dur` 附近新增（只加亮色 `:root` 即可，两套主题共用几何/时长）：
+1. `src/styles/tokens.css` `:root` 的 `--radius` / `--dur` 附近新增（只加 `:root` 即可，亮暗相同；`--dur` 220ms、`--radius` 12px、`--radius-card` 16px、`--ease` 原值保留）：
    ```css
-   --dur-fast: 150ms;     /* 短交互反馈（hover / 边框色等），替代写死的 0.15s */
-   --radius-sm: 8px;      /* 圆角阶梯：sm 8 / 默认 --radius 12 / md 10 / lg 14 / card 16 */
+   --dur-fast: 150ms;
+   --dur: 220ms;       /* 既有，作 base */
+   --dur-slow: 320ms;
+
+   --radius-xs: 4px;
+   --radius-sm: 8px;
    --radius-md: 10px;
-   --radius-lg: 14px;
+   --radius: 12px;       /* 既有，保留原名 */
+   --radius-card: 16px;  /* 既有，保留原名 */
+   --radius-pill: 999px;
    ```
-   （`--dur: 220ms`、`--radius: 12px`、`--radius-card: 16px`、`--ease` 原值保留。）
-2. 替换规则（`src/**/*.css` 与 `src/**/*.astro`，排除 `src/vendor/`、`tokens.css` 定义处）：
-   - `0.15s ease` → `var(--dur-fast) var(--ease)`（多属性 transition 每个属性各自写 `var(--dur-fast) var(--ease)`）。
-   - `0.2s ease` → `var(--dur) var(--ease)`（220ms；与 200ms 差 20ms，可接受；若设计师口径要求严格 200ms 再加 `--dur-base` 或按其数值）。
-   - 圆角：`8px` → `var(--radius-sm)`；`10px` → `var(--radius-md)`；`12px` → `var(--radius)`；`14px` → `var(--radius-lg)`；复合值如 `border-radius: 0 8px 8px 0` → `0 var(--radius-sm) var(--radius-sm) 0`。
-   - 不在本批：`2/4/5/6/7px`、`999px`、`50%`；`0.12s`/`0.32s`（`base.css:202` 的 `transform 0.12s ease` 与 `Toc.astro:133` 的 `transform 0.32s cubic-bezier(...)` 不强制，但同一条 transition 里被替换的 `0.15s`/`0.2s` 按上面改；`cubic-bezier(0.22, 1, 0.36, 1)` 与 `--ease` 同值时顺手换 `var(--ease)` 也可）。
-   - 不改动画 `animation-delay` 的 `ms` 写值（motion.css 的 80/160/…ms 与 archive 的 40ms 属序列编排，不在时长令牌范围）。
-3. **守卫（新 `src/styles/tokens-usage.test.ts`，带自检）**：
-   - 读 `tokens.css` `:root` 块，断言 `--dur-fast`（值 150ms）、`--radius-sm: 8px`、`--radius-md: 10px`、`--radius-lg: 14px` 存在；
-   - 扫 `src/**/*.css` + `src/**/*.astro`（排除 `src/vendor/`、`src/styles/tokens.css`），**去注释后**：
-     - 不得出现 `\b0\.15s\b` / `\b0\.2s\b`（时长必须走令牌）；
-     - 不得出现 `border-radius\s*:\s*[^;]*\b(8|10|12|14)px`（圆角必须走令牌；`999px`/`50%` 等不限）；
-   - 自检：旧片段 `.x { transition: color 0.15s ease; border-radius: 10px; }` 喂给检测函数必须判违规；新写法 `var(--dur-fast) var(--ease)` / `var(--radius-md)` 必须通过；断言扫描到的文件数 > 0。
-   - 同时确认 `var(--radius-sm/md/lg)` 与 `var(--dur-fast)` 在仓库里至少各有 1 处引用（防死令牌）。
+2. **迁移映射**（`src/**/*.css` 与 `src/**/*.astro`，排除 `src/vendor/`、`tokens.css` 定义处；只迁 `transition`，不改 `animation`/`keyframes` 时长，`prefers-reduced-motion` 的 `0.01ms` 覆盖保留）：
+   - 时长：`0.15s` → `var(--dur-fast)`（同值 150ms）；`0.12s`（`base.css` `.btn:active` 缩放）→ `var(--dur-fast)`；`0.2s`（body 主题过渡、FloatingActions、FriendApply、Toc 的 color、ContactCard、FriendInfoCode 等）→ `var(--dur)`（220ms，+20ms 可忽略）；`0.32s cubic-bezier(0.22, 1, 0.36, 1)`（`Toc.astro:133`）→ `var(--dur-slow) var(--ease)`；迁移行的 `ease` 关键词统一改 `var(--ease)`。
+   - `FloatingActions.astro:68` 的 `transition: all 0.2s ease` 顺手把 `all` 收成实际属性（`background, color, box-shadow, translate`；若实现动画用 `transform` 则按实际列），时长用 `var(--dur) var(--ease)`。
+   - 圆角：`8px` → `var(--radius-sm)`；`10px` → `var(--radius-md)`；`layout.css` 的裸 `12px` → `var(--radius)`；`FriendLinks.astro` 14px 卡 → `var(--radius-card)`（全站卡片统一 16，差 2px 不可察）；`7px`（`.fmt-tab`/`.fmt-copy`）→ `var(--radius-sm)`；`6px`（FeaturedPosts 序号）→ `var(--radius-xs)`；`5px`（kbd / 行内 code）→ `var(--radius-xs)`；`4px`（base `:focus-visible`）→ `var(--radius-xs)`；`2px`（section-title 短杠）→ `var(--radius-xs)`；复合值 `0 8px 8px 0` → `0 var(--radius-sm) var(--radius-sm) 0`；**全部 `999px` → `var(--radius-pill)`**（含 `comments.css` 的 `!important`：`border-radius: var(--radius-pill) !important;`；Hero、PostCard、UptimeBar、ModelWidget 等全部）。
+   - 保留：`50%` 圆形、`inherit`、`0`、已有 `var(--radius)` / `var(--radius-card)`；不新增其它语义圆角；0 轴混合里的 `0` 不 token 化。
+   - 不改 `animation-delay` 的 `ms` 写值（motion.css 的 80/160/…ms、archive 的 40ms 属序列编排，不在时长令牌范围）；不改 Hero 的 `0.7s/1s/2.2s` 等 animation 时长。
+3. **守卫（新 `src/styles/tokens-usage.test.ts`，带自检；不碰既有 `tokens.test.ts`）**：
+   - 读 `tokens.css` `:root` 块，断言新令牌值：`--dur-fast: 150ms`、`--dur-slow: 320ms`、`--radius-xs: 4px`、`--radius-sm: 8px`、`--radius-md: 10px`、`--radius-pill: 999px`（并确认 `--dur: 220ms`、`--radius: 12px`、`--radius-card: 16px` 仍在）。
+   - 源扫描 `src/**/*.css` + `src/**/*.astro`（排除 `src/styles/tokens.css`、`src/vendor/**`、`*.test.ts`，**去注释**、并剔除 `@media (prefers-reduced-motion: reduce)` 块）：
+     - `transition` / `transition-duration` 声明里不得出现裸的时长写值 `\d+(\.\d+)?m?s`（必须走 `var(--dur*)`）；
+     - `border-radius` 值里不得出现裸的 `\d+px`（只允许 `var(...)` / `50%` / `inherit` / `0`）；
+   - **自检**：样本 `.x{transition: color 0.15s ease}`、`.x{border-radius: 10px}`、`.x{border-radius: 999px}` 必须判违规；`transition: color var(--dur-fast) var(--ease)` 与 `border-radius: var(--radius-sm)` 必须通过；扫描到的文件数 > 0。
+   - 确认 `var(--dur-fast)`、`var(--dur-slow)`、`var(--radius-xs)`、`var(--radius-sm)`、`var(--radius-md)`、`var(--radius-pill)` 在仓库里至少各有 1 处引用（防死令牌）。
 
 **验收点**
-- [ ] `npm test`：`tokens-usage.test.ts` 绿 + 自检在；临时把任一文件改回 `0.15s` 或 `border-radius: 8px` 跑该测试必须红（测完还原）；`tokens.test.ts` 原有「引用不存在的令牌」等用例仍绿。
-- [ ] `git grep -nE "0\.15s|0\.2s" -- 'src/**/*.css' 'src/**/*.astro' ':!src/styles/tokens.css' ':!src/vendor/**'` 0 命中；`git grep -nE "border-radius:\s*[^;]*\b(8|10|12|14)px" -- 'src/**/*.css' 'src/**/*.astro' ':!src/styles/tokens.css' ':!src/vendor/**'` 0 命中。
-- [ ] 新令牌在 `tokens.css` 有定义、在源码里有引用；换令牌后组件 hover/过渡/圆角视觉与修前一致（差值仅 0.2s→220ms 的 20ms 级；亮/暗截图无回归；设计师确认）。
+- [ ] `npm test`：`tokens-usage.test.ts` 绿 + 自检在；临时把任一文件改回 `0.15s` 或 `border-radius: 10px` 或 `border-radius: 999px` 跑该测试必须红（测完还原）；`tokens.test.ts` 原有「引用不存在的令牌」等用例仍绿。
+- [ ] 源码 grep：`git grep -nE "transition[^;]*[0-9]+(\.[0-9]+)?m?s" -- 'src/**/*.css' 'src/**/*.astro' ':!src/styles/tokens.css' ':!src/vendor/**'` 0 命中（`prefers-reduced-motion` 的 `0.01ms` 除外）；`git grep -nE "border-radius:\s*[^;]*[0-9]+px" -- 'src/**/*.css' 'src/**/*.astro' ':!src/styles/tokens.css' ':!src/vendor/**'` 0 命中（`999px` 也须换成 `var(--radius-pill)`）。
+- [ ] 新令牌在 `tokens.css` 有定义、在源码里有引用；换令牌后组件 hover/过渡/圆角视觉与修前一致（差值仅 0.12s/0.15s→150ms、0.2s→220ms、0.32s→320ms 的毫秒级；亮/暗截图无回归；设计师确认）；`FloatingActions` 不再用 `transition: all`。
 - [ ] 原有功能/交互（卡片 hover、按钮、搜索、桌宠面板、评论样式、页脚等）无回归；`npm run build` 33 页、`npm run check` 0 errors。
 
 ---
@@ -211,22 +223,23 @@ owner: leader-myblog-A班
 
 **现状**：`src/layouts/BaseLayout.astro:76-78` `<body>` 后直接是 `<Header>`，键盘用户每页要先 Tab 过顶栏品牌 + 导航 + 搜索等才能到正文。正文目标已存在：`<div class="page" id="content">`（`BaseLayout.astro:83`，Hero 向下箭头也锚它）。
 
-**修复方向（默认：在 `<body>` 第一个子元素加跳过链接，样式进 `base.css`）**
-1. `BaseLayout.astro`：`<body>` 内第一行插
-   ```html
-   <a class="skip-link" href="#content">跳到正文</a>
-   ```
-   （在 `<Header>` 之前；不改 `#content` id / `<main>` 结构 / 现有的锚点 `scroll-padding-top: 76px`。）
-2. `src/styles/base.css`（或 layout.css 工具区）加：
+**修复方向（设计师口径定稿：左上角胶囊 skip link + 激活后聚焦 `#content`）**
+1. `BaseLayout.astro`：
+   - `<body>` 内第一行（在 `<Header>` 之前）插：
+     ```html
+     <a class="skip-link" href="#content">跳到正文</a>
+     ```
+   - `<div class="page" id="content">` 加 `tabindex="-1"`（可编程聚焦落点，不进入 Tab 顺序；`scroll-padding-top: 76px` 锚点偏移沿用）。
+2. `src/styles/base.css`（工具区）：
    ```css
-   /* 键盘 skip link：默认移出视口，Tab 聚焦时出现在左上角（走全局 :focus-visible 焦点环） */
+   /* 键盘 skip link：默认移出视口；聚焦时显形为左上角胶囊 */
    .skip-link {
      position: fixed;
      left: 8px;
      top: 8px;
-     z-index: 200;             /* 高于页头 20 / 搜索 100，聚焦时不被遮 */
+     z-index: 130;                  /* 高于搜索遮罩 100（设计师口径） */
      padding: 10px 16px;
-     border-radius: var(--radius-sm);   /* 用 P3-5 新令牌 */
+     border-radius: var(--radius-pill);
      background: var(--card);
      color: var(--text);
      border: 1px solid var(--brand);
@@ -237,23 +250,22 @@ owner: leader-myblog-A班
      transform: translateY(-200%);
      transition: transform var(--dur-fast) var(--ease);
    }
-   .skip-link:focus-visible {
-     transform: translateY(0);
-   }
+   .skip-link:focus { transform: translateY(0); }
+   #content:focus { outline: none; }   /* 程序化聚焦正文容器时不画整页焦点框 */
    @media (prefers-reduced-motion: reduce) {
      .skip-link { transition: none; }
    }
    ```
-   - 未聚焦时 `translateY(-200%)` 移出视口（不占布局、不可见、不拦点击）；Tab 聚焦时滑入左上角并带全局 `:focus-visible` 2px `--link` 轮廓；`--text` 对 `--card` ≥4.5（亮 15.8 / 暗 14.12）。
-   - 不把 `#content` 改成 `tabindex=-1`（保持原生锚点行为；激活后浏览器把顺序焦点起点移到目标处）。
-   - 滚动动画沿用 `html { scroll-behavior: smooth }`；reduced-motion 下已有 motion 规则处理或不影响功能。
+   - 未聚焦时 `translateY(-200%)` 移出视口（不占布局、不可见、不拦点击）；Tab 聚焦时滑入左上角（`--card` 底、`--brand` 边、`--text` 字、胶囊 `--radius-pill`），焦点环沿用全局 2px `--link`；`--text` 对 `--card` ≥4.5（亮 15.8 / 暗 14.12）。
+   - 激活（Enter/点击）：锚点 `#content` 收到焦点（`tabindex="-1"`），页面滚到正文（含 76px `scroll-padding` 偏移）；下一 Tab 进入 `#content` 内第一个可聚焦元素。
+   - 滚动动画沿用 `html { scroll-behavior: smooth }`；reduced-motion 下 `transition: none`。
 
 **验收点**
 - [ ] 键盘：从地址栏按第一次 `Tab`，焦点落在 `.skip-link`，`getBoundingClientRect()` 在视口内（`top ≥ 0 && left ≥ 0 && bottom ≤ innerHeight && right ≤ innerWidth`），可见焦点环（2px `--link`）；未聚焦时 rect 在视口外（`bottom <= 0`）且不占布局、不引发 CLS。
-- [ ] 按 `Enter` 激活：`location.hash === '#content'`，页面滚到正文（`#content` 顶部进入视口，含 76px scroll-padding 偏移）；再按 `Tab` 焦点落在 `#content` 内的第一个可聚焦元素（文章链接/侧栏链接等），不再回到顶栏导航。
-- [ ] 首页（带 Hero，`layout` 有/无 hero 两种）、文章页、`/friends/`、`/404`：`.skip-link` 均存在且是 `<body>` 首个子元素、指向 `#content`、目标元素存在；375×812 同样可聚焦、不溢出。
-- [ ] 视觉：`--card` 底、`--brand` 边、`--text` 字、`--shadow-lift`，亮/暗主题对比正常（设计师确认）；未聚焦时不遮挡页面内容/不出现横条；`z-index: 200` 高于顶栏 20。
-- [ ] 源码守卫（可并入 `tokens-usage.test.ts` 源扫描或 `tokens.test.ts`）：`BaseLayout.astro` 中 `skip-link` 锚点出现在 `<Header` 之前且 `href="#content"`，`base.css` 有 `.skip-link` 与 `:focus-visible` 规则；旧写法样本（无 skip-link）判违规。
+- [ ] 按 `Enter` 激活：`location.hash === '#content'`、`document.activeElement === #content`，页面滚到正文（`#content` 顶部进入视口，含 76px scroll-padding 偏移）；再按 `Tab` 焦点落在 `#content` 内的第一个可聚焦元素（文章链接/侧栏链接等），不再回到顶栏导航。
+- [ ] 首页（带 Hero）、文章页、`/friends/`、`/404`：`.skip-link` 均存在且是 `<body>` 首个子元素、文本「跳到正文」、`href="#content"`、目标元素存在且带 `tabindex="-1"`；375×812 同样可聚焦、不溢出。
+- [ ] 视觉：`--card` 底、`--brand` 边、`--text` 字、胶囊圆角（`var(--radius-pill)`）、`--shadow-lift`，亮/暗主题对比正常（设计师确认）；未聚焦时不遮挡页面内容/不出现横条；`z-index: 130` 高于搜索遮罩 100。
+- [ ] 源码守卫（可并入 `tokens-usage.test.ts` 源扫描或 `tokens.test.ts`）：`BaseLayout.astro` 中 `skip-link` 锚点在 `<Header` 之前且 `href="#content"`、`#content` 带 `tabindex="-1"`；`base.css` 有 `.skip-link` 与 `:focus` 规则；旧写法样本（无 skip-link）判违规。
 
 ---
 
