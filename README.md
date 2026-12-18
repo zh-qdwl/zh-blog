@@ -21,7 +21,8 @@ src/
                         # AUTHOR_ROLE 身份描述，gitee/juejin/csdn 等可选社交字段，
                         # 以及首页整屏 Hero 的 HERO_IMAGE / HERO_FOCUS / HERO_TAGLINES）
 ├── content/blog/      # 所有文章（Markdown），新增文章就放这里
-├── content.config.ts  # 文章字段定义
+├── content/activity/  # 网站动态条目（frontmatter：date / title / description / draft）
+├── content.config.ts  # 文章与网站动态的字段定义
 ├── components/        # 页头、页脚、文章卡片等组件
 │   └── comments/      # 评论区：四档 provider 各一个组件 + 共用的联系方式链接
 ├── layouts/            # 页面骨架
@@ -47,6 +48,7 @@ astro.config.mjs      # 站点地址 site、集成配置
 - `/categories`、`/categories/[category]` —— 分类总览、单个分类下的文章
 - `/series`、`/series/[series]` —— 系列总览、单个系列下的文章
 - `/archive` —— 按年份归档
+- `/activity` —— 网站动态（页脚「网站动态」入口）
 - `/guestbook` —— 留言（评论系统见下方「打开留言功能」）
 - `/friends` —— 友链
 - `/about` —— 关于
@@ -125,6 +127,19 @@ astro.config.mjs      # 站点地址 site、集成配置
 在 `src/content/blog/` 下新建 `.md` 文件即可，详见示例文章《如何写一篇新文章》。
 
 Markdown 表格照常写：构建时 rehype 插件 `src/lib/table-wrap.ts` 会给每张表包一层 `.table-scroll` 横向滚动容器。桌面端与原来一致；≤640px 窄屏表格等分列宽、最小宽 520px，在容器内左右滑动（可键盘聚焦），页面本身不横向溢出。
+
+## 站点一览与网站动态
+
+- **站点一览**：首页运行时间条下方有「站点一览」四格卡——已发布文章 / 累计字数 / 近 30 天更新 / 最近更新，全部在构建期从已发布文章自动算出（字数是去掉空白后的字符数，显示「约 N 字」；最近更新取每篇 `updatedDate ?? pubDate` 的最大值；近 30 天含今天）。增删文章后自动更新，无需手动维护。
+- **网站动态**（`/activity/`）：按年 → 月倒序的时间线，页脚有入口。新增一条动态 = 在 `src/content/activity/` 新建一个 `.md`（建议文件名 `YYYY-MM-DD-slug.md`），frontmatter 写 `date`（必填，`YYYY-MM-DD`）、`title`（必填）、`description`（可选）、`draft: true` 则不展示；正文不参与渲染。目录为空时页面显示空态。现有 6 条初始动态用站主手记口吻（2026-12-18 负责人定稿）。
+
+## 文章底部分享与版权声明
+
+文章正文之后、评论区之前有「分享本文」和「版权声明」两块：
+
+- **复制链接**：点击按钮用浏览器剪贴板复制本文原文 URL（`/blog/<id>/`）；成功时按钮变「已复制」、状态行提示「链接已复制，可以去分享了」，约 2.6 秒后恢复；剪贴板不可用或被拒时显示只读输入框并自动全选，可手动复制。
+- **版权声明**：依次显示「本文由 `{AUTHOR}` 写于 `{发布日期}`，最初发表在「`{SITE_TITLE}`」。」、来源说明与转载约定两句固定文案，以及可点击的原文链接。固定文案常量 `COPYRIGHT_ORIGINAL_NOTE` / `COPYRIGHT_REPOST_NOTE` 集中在 `src/lib/article-share.ts`（2026-12-18 负责人定稿），改文案只改这一处。
+- 不引第三方分享 SDK 或脚本，分享过程零外部请求。
 
 ## 部署
 

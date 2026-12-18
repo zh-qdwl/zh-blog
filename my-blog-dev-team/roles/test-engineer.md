@@ -7,7 +7,7 @@
 - **单测**：`npx vitest run` 跑 `src/**/*.test.ts`；数据层逻辑（`src/lib/`）必须能被单测覆盖。
 - **构建**：`npm run build` 必须过；页面能出是底线。
 - **类型检查**：`npm run check`（`astro check`）必须过，0 error。
-- **页面**：起 `npm run dev`（http://localhost:4321），看改到的路由（README「页面路由」：`/`、`/blog`、`/blog/[slug]`、`/tags`、`/tags/[tag]`、`/categories`、`/categories/[category]`、`/series`、`/series/[series]`、`/archive`、`/guestbook`、`/friends`、`/about`、`/rss.xml`、`/search.json`、`/404`）。
+- **页面**：起 `npm run dev`（http://localhost:4321），看改到的路由（README「页面路由」：`/`、`/blog`、`/blog/[slug]`、`/tags`、`/tags/[tag]`、`/categories`、`/categories/[category]`、`/series`、`/series/[series]`、`/archive`、`/activity`、`/guestbook`、`/friends`、`/about`、`/rss.xml`、`/search.json`、`/404`）。
 - **对比度**：`src/styles/tokens.test.ts` / `contrast.test.ts` 守着明暗两套主题的对比度，改样式后别跳过。
 - **线上复核（事后验收）**：负责人合入 `master` 后 Cloudflare Pages 自动构建并部署到生产地址 `https://blog.zhgyx.dpdns.org/`；在该地址用真实浏览器复看改到的路由（按需 375px / 桌面宽度、亮 / 暗主题），确认线上表现与预期一致。
 

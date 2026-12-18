@@ -6,7 +6,8 @@
 
 - 数据层在 `src/lib/*.ts`，纯函数优先，配 `src/lib/*.test.ts`。
 - 站点级配置集中在 `src/consts.ts`（标题、导航、社交、`COMMENTS`、Hero 的 `HERO_IMAGE` / `HERO_TONE` / `HERO_FOCUS` / `HERO_TAGLINES`）。
-- 文章是 `src/content/blog/*.md`，字段定义 `src/content.config.ts`。
+- 文章是 `src/content/blog/*.md`，字段定义 `src/content.config.ts`；网站动态是 `src/content/activity/*.md`（frontmatter `date` / `title` / `description` / `draft`，页面只读 frontmatter）。
+- 站点一览 / 网站动态 / 分享与版权的纯函数在 `src/lib/site-stats.ts`、`activity-core.ts`、`article-share.ts`（分享三态文案与转载约定常量在 `article-share.ts`，改文案只改那里）。
 - 样式只用 `tokens.css` 的令牌，不写裸色值（硬约束 HC-1）；`tokens.test.ts` / `contrast.test.ts` 会拦。圆角与过渡时长也走令牌：`--radius-xs` 4 / `--radius-sm` 8 / `--radius-md` 10 / `--radius` 12 / `--radius-card` 16 / `--radius-pill` 999px，`--dur-fast` 150ms / `--dur` 220ms / `--dur-slow` 320ms + `--ease`。
 
 ## 校验
