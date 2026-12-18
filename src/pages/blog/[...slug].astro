@@ -5,6 +5,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import FormattedDate from '../../components/FormattedDate.astro';
 import Toc from '../../components/Toc.astro';
 import Comments from '../../components/Comments.astro';
+import ArticleEnd from '../../components/ArticleEnd.astro';
 import { getPublishedPosts, type Post } from '../../lib/posts';
 import { getNeighbors, groupBySeries, getRelated } from '../../lib/posts-core';
 import { SITE_TITLE, AUTHOR, HERO_IMAGE } from '../../consts';
@@ -100,6 +101,7 @@ const articleLd = {
     <div class="prose">
       <Content />
     </div>
+    <ArticleEnd post={post} />
     <Comments />
     {related.length > 0 && (
       <section class="related" aria-labelledby="related-title">

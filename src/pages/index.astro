@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/Hero.astro';
 import PostCard from '../components/PostCard.astro';
 import UptimeBar from '../components/UptimeBar.astro';
+import SiteStats from '../components/SiteStats.astro';
 import { getSortedPosts } from '../lib/posts';
 
 const posts = (await getSortedPosts()).slice(0, 5);
@@ -12,6 +13,8 @@ const posts = (await getSortedPosts()).slice(0, 5);
   <Hero slot="hero" />
 
   <UptimeBar />
+
+  <SiteStats />
 
   <p class="section-title">最新文章</p>
   <ul class="post-list is-feature-list">

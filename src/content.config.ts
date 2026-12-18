@@ -26,4 +26,16 @@ const blog = defineCollection({
   }),
 });
 
-export const collections = { blog };
+// 网站动态集合（REQ-002）：新增一条动态 = 在 src/content/activity/ 加一个 .md 文件；
+// 页面只读 frontmatter（date / title / description），正文字节不参与渲染，可留空。
+const activity = defineCollection({
+  loader: glob({ base: './src/content/activity', pattern: '**/*.{md,mdx}' }),
+  schema: z.object({
+    date: z.coerce.date(), // 必填，UTC 日历日（YYYY-MM-DD）
+    title: z.string(), // 必填，一句话标题
+    description: z.string().optional(), // 可选，一句说明
+    draft: z.boolean().default(false),
+  }),
+});
+
+export const collections = { blog, activity };
