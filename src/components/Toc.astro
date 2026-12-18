@@ -47,10 +47,11 @@ const items = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 )}
 
 <style>
+  /* ISSUE-006 I1：sticky / max-height 交给外层 .article-rail；目录只在 rail 内弹性占高并内部滚动 */
   .toc {
-    position: sticky;
-    top: 76px;
-    max-height: calc(100vh - 100px);
+    position: static;
+    flex: 0 1 auto;
+    min-height: 0;
     overflow-y: auto;
     padding: 18px 18px 18px 12px;
     background: var(--card);

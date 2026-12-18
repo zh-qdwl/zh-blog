@@ -1,0 +1,272 @@
+---
+// ISSUE-006 I1：文章分享块（REQ-002 ArticleEnd 拆分重写，仅保留分享）。
+// 两个变体共用同一组件：rail（≥1101 文章右栏 .article-rail 内、目录上方分享卡）/
+// inline（≤1100 正文流、.prose 后与评论区前的横排分享条）。同一时间仅一份可见，靠 CSS 媒体显隐。
+// 不写全局 id：全部用实例内 data 钩子，脚本对每个 .article-share 逐实例初始化（独立 state/timer）。
+import type { Post } from '../lib/posts';
+import { buildArticleUrl } from '../lib/article-share';
+
+interface Props {
+  post: Post;
+  variant: 'rail' | 'inline';
+}
+
+const { post, variant } = Astro.props;
+const shareUrl = buildArticleUrl(Astro.site!, post.id);
+---
+
+<section
+  class:list={['article-share', `is-${variant}`]}
+  data-share-variant={variant}
+  data-share-state="idle"
+  data-share-url={shareUrl}
+  aria-label="分享本文"
+>
+  <p class="share-title">分享本文</p>
+  <button class="share-btn" data-share-btn type="button" aria-label="复制本文链接">
+    <svg class="ico ico-copy" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+      <path d="M5 15V6a2 2 0 0 1 2-2h9"></path>
+    </svg>
+    <svg class="ico ico-check" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 12.5l4.5 4.5L19 7.5"></path>
+    </svg>
+    <span data-share-label>复制链接</span>
+  </button>
+  <p class="share-status" data-share-status role="status" aria-live="polite">把链接发给朋友</p>
+  <div class="share-fallback" data-share-fallback hidden>
+    <label>复制失败，请手动复制下面的链接</label>
+    <input data-share-input type="text" readonly value={shareUrl} aria-label="本文链接（可手动复制）" />
+  </div>
+</section>
+
+<style>
+  .article-share {
+    min-width: 0;
+  }
+
+  /* ===== 基础控件（rail / inline 共用） ===== */
+  .share-title {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--text-soft);
+  }
+  .share-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--brand);
+    border-radius: var(--radius-pill);
+    background: var(--brand-soft);
+    color: var(--link);
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease);
+  }
+  .share-btn:hover {
+    background: var(--brand);
+    color: var(--brand-ink);
+  }
+  .ico {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .share-btn .ico-check {
+    display: none;
+  }
+  .share-status {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--text-soft);
+  }
+  .article-share[data-share-state='success'] .share-btn {
+    background: var(--brand);
+    color: var(--brand-ink);
+  }
+  .article-share[data-share-state='success'] .share-btn .ico-copy {
+    display: none;
+  }
+  .article-share[data-share-state='success'] .share-btn .ico-check {
+    display: block;
+  }
+  .article-share[data-share-state='success'] .share-status {
+    color: var(--link);
+  }
+  .article-share[data-share-state='error'] .share-status {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .share-fallback {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  /* 原生 hidden 必须能盖过上面的 display:flex */
+  .share-fallback[hidden] {
+    display: none;
+  }
+  .share-fallback label {
+    color: var(--text-soft);
+  }
+  .share-fallback input {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--card);
+    color: var(--text);
+    font-family: var(--font-mono);
+  }
+
+  /* ===== rail：≥1101 右栏分享卡（240 栏满宽；无阴影，与 .toc 同级） ===== */
+  .article-share.is-rail {
+    width: 100%;
+    padding: 14px 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .article-share.is-rail .share-title {
+    margin: 0 0 10px;
+  }
+  .article-share.is-rail .share-btn {
+    width: 100%;
+  }
+  .article-share.is-rail .share-status {
+    margin: 8px 0 0;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    text-align: left;
+  }
+  .article-share.is-rail .share-fallback {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .article-share.is-rail .share-fallback label {
+    font-size: 0.74rem;
+  }
+  .article-share.is-rail .share-fallback input {
+    padding: 7px 8px;
+    font-size: 0.72rem;
+  }
+
+  /* ===== inline：≤1100 正文流横排分享条（无卡底；仅在 ≤1100 显示） ===== */
+  .article-share.is-inline {
+    margin-top: 28px;
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+  }
+  .article-share.is-inline .share-status {
+    font-size: 0.8rem;
+  }
+  .article-share.is-inline .share-fallback {
+    flex-basis: 100%;
+    margin-top: 0;
+    padding: 10px 12px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .article-share.is-inline .share-fallback label {
+    font-size: 0.78rem;
+  }
+  .article-share.is-inline .share-fallback input {
+    padding: 8px 10px;
+    font-size: 0.78rem;
+  }
+
+  /* 同一时间只有一份可见：桌面 rail 卡在上、正文 inline 隐藏；≤1100 反过来 */
+  @media (max-width: 1100px) {
+    .article-share.is-rail {
+      display: none;
+    }
+    .article-share.is-inline {
+      display: flex;
+    }
+  }
+</style>
+
+<script>
+  import { SHARE_RESET_MS, SHARE_TEXT } from '../lib/article-share';
+
+  document.querySelectorAll<HTMLElement>('.article-share').forEach((root) => {
+    const shareUrl = root.dataset.shareUrl ?? '';
+    const btn = root.querySelector<HTMLButtonElement>('[data-share-btn]');
+    const label = root.querySelector<HTMLElement>('[data-share-label]');
+    const status = root.querySelector<HTMLElement>('[data-share-status]');
+    const fallback = root.querySelector<HTMLElement>('[data-share-fallback]');
+    const input = root.querySelector<HTMLInputElement>('[data-share-input]');
+    let resetTimer = 0;
+
+    const setState = (state: 'idle' | 'success' | 'error') => {
+      root.dataset.shareState = state;
+      if (label) label.textContent = SHARE_TEXT[state].label;
+      if (status) status.textContent = SHARE_TEXT[state].status;
+    };
+    const clearReset = () => {
+      if (resetTimer) {
+        window.clearTimeout(resetTimer);
+        resetTimer = 0;
+      }
+    };
+
+    setState('idle');
+
+    btn?.addEventListener('click', async () => {
+      clearReset();
+      let copied = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(shareUrl);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+
+      if (copied) {
+        setState('success');
+        if (fallback) fallback.hidden = true;
+        resetTimer = window.setTimeout(() => {
+          resetTimer = 0;
+          setState('idle');
+        }, SHARE_RESET_MS);
+        return;
+      }
+
+      // 失败 / 不可用：展示手动复制兜底，聚焦并全选只读输入框；不自动复位，再点可重试
+      setState('error');
+      if (fallback) fallback.hidden = false;
+      window.setTimeout(() => {
+        if (!input) return;
+        input.focus();
+        input.select();
+      }, 0);
+    });
+
+    // 用户点进输入框时也全选，方便直接 Ctrl/⌘+C
+    input?.addEventListener('focus', () => input.select());
+  });
+</script>

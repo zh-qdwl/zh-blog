@@ -96,10 +96,6 @@
   --sidebar-w: 260px;
   --toc-w: 240px;
 
-  /* 桌宠底部安全区：桌宠最高 210 + bottom 16 + 余量 14；页脚底部内边距用它给固定桌宠让位
-     （桌宠隐藏的环境由 layout.css 的媒体查询恢复成 32px，不留多余空白）。 */
-  --pet-safe: 240px;
-
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', Roboto, Helvetica, Arial, sans-serif;
   --font-mono: 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;

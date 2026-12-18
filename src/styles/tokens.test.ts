@@ -761,7 +761,7 @@ describe('浮起表面（桌宠面板）令牌合同 · ISSUE-003', () => {
   const darkRoot = parseBlock((css.match(/:root\[data-theme='dark'\]\s*\{([^}]+)\}/) ?? [])[1] ?? '');
   const { light, dark } = readThemes();
 
-  it('① 亮暗两块成对声明 --surface-raised / --border-raised；亮色两枚必须等于 --card / --border（亮色像素不变）；--pet-safe 240px', () => {
+  it('① 亮暗两块成对声明 --surface-raised / --border-raised；亮色两枚必须等于 --card / --border（亮色像素不变）；--pet-safe 已移除', () => {
     for (const [name, block] of [
       ['亮色 :root', lightRoot],
       ['暗色 :root[data-theme=dark]', darkRoot],
@@ -771,7 +771,7 @@ describe('浮起表面（桌宠面板）令牌合同 · ISSUE-003', () => {
     }
     expect(lightRoot['--surface-raised'].trim(), '亮色 --surface-raised 应等于 --card').toBe(lightRoot['--card'].trim());
     expect(lightRoot['--border-raised'].trim(), '亮色 --border-raised 应等于 --border').toBe(lightRoot['--border'].trim());
-    expect(lightRoot['--pet-safe']?.trim(), '亮色 :root 应声明 --pet-safe: 240px').toBe('240px');
+    expect(lightRoot['--pet-safe'], '--pet-safe 已随 ISSUE-006 移除').toBeUndefined();
     // 自检：--card 与 --border 本身不同，上面的「等于」比较不是恒真
     expect(lightRoot['--card'].trim() === lightRoot['--border'].trim(), '自检：--card ≠ --border，比较不是恒真').toBe(false);
   });

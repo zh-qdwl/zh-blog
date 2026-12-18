@@ -93,7 +93,7 @@ export const SOCIAL = {
   // repo 是本博客的仓库地址，用于生成「开 Issue」链接。
   // 注意别和上面的个人主页搞混：主页拼 /issues 是打不开的。
   repo: 'https://github.com/zh-qdwl/zh-blog',
-  email: '1498690097@qq.com',
+  email: '1498690093@qq.com',
   rss: '/rss.xml',
   // 下面三个留空则不显示
   gitee: '',

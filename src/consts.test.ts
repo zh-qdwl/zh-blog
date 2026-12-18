@@ -176,6 +176,7 @@ describe('社交链接单一数据源', () => {
   });
 
   it('SOCIAL_LINKS 从 consts.SOCIAL 派生：github / email(mailto:) / rss 与配置一致', () => {
+    expect(SOCIAL.email, '联系邮箱已更正（ISSUE-006 I3）').toBe('1498690093@qq.com');
     const byKey = new Map(SOCIAL_LINKS.map((l) => [l.key, l]));
     expect(byKey.get('github')?.href).toBe(SOCIAL.github);
     expect(byKey.get('email')?.href).toBe(`mailto:${SOCIAL.email}`);
