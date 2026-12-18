@@ -1,7 +1,7 @@
 ---
 id: ISSUE-006
 title: 文章页分享挪到目录上方并去掉版权声明 + 文章底部大片空白 + 联系邮箱更正
-status: open
+status: closed
 owner: leader-myblog-A班
 涉及: [my-blog]
 负责人: zhanghao
