@@ -1,7 +1,7 @@
 ---
 id: REQ-002
 title: 丰富站点体验（一期）：站点数据、网站动态、文章分享与版权声明
-status: draft
+status: closed
 owner: zhanghao
 涉及: [my-blog]
 负责人: zhanghao
