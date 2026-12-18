@@ -59,6 +59,9 @@ owner: 架构师
 | 最近更新 | 每篇取 **有效日期 = `updatedDate ?? pubDate`**（UTC 日历日）；取所有已发布文章的最大值。无文章 → `null`（显示「暂无更新」）。显示：与构建年同为 UTC 年 → `M 月 D 日`（如 `8 月 14 日`）；跨年 → `YYYY 年 M 月 D 日`。`<time datetime="YYYY-MM-DD">`（UTC）。 |
 | 近 30 天更新 | 以 `now` 的 **UTC 日历日零点**为基准 `todayUTC`，每篇 `days = (todayUTC − utcMidnight(effectiveDate)) / 86_400_000`；计入 `0 ≤ days < 30`（含今天，共 30 个日历日；未来日期不计）。纯函数按此算。 |
 
+> **当前基准值（6 篇已发布文章、无 `updatedDate`，`now` 在 2026-12-18）：文章数 `6 篇` · 累计字数 `约 7265 字` · 近 30 天更新 `0 篇` · 最近更新 `8 月 14 日`（`<time datetime="2026-08-14">`）。**
+> 注意：`最近更新` 只看**文章**的 `updatedDate ?? pubDate` 最大值（`2026-08-14`），与 `/activity/` 页的「最近更新 2026-12-18」（动态条目最新日期）是两套数据，不要混；`近 30 天更新` 当前为 0，不要写成 3 或 6。
+
 - **字数展示 `formatWordCount(total)`**（与原型 `strong`/`pre`/`unit` 三段对应）：
   - `total === 0` → `{ pre: '', num: '0', unit: '字' }`（零数据文案「0 字」，不带“约”）；
   - `1 ≤ total < 10_000` → `{ pre: '约', num: String(total), unit: '字' }`（如「约 7265 字」）；
@@ -181,7 +184,7 @@ owner: 架构师
 - [ ] HC-1：改动组件/页面/样式无裸色值；`tokens-usage.test.ts` 既有守卫仍绿（新 CSS 里 transition 走 `var(--dur*)`、圆角走 `var(--radius*)`，不出现裸时长/裸 px 圆角）；不新增令牌。
 
 **REQ-002 验收 12 条（逐条）**
-- [ ] 1. 首页 `.site-stats` 可见：「站点一览」+ 四项 `dt` = 已发布文章 / 累计字数 / 近 30 天更新 / 最近更新，且与 `.uptime` 同屏可见、矩形不相交（`siteStats.top >= uptime.bottom`）。
+- [ ] 1. 首页 `.site-stats` 可见：「站点一览」+ 四项 `dt` = 已发布文章 / 累计字数 / 近 30 天更新 / 最近更新，且与 `.uptime` 同屏可见、矩形不相交（`siteStats.top >= uptime.bottom`）；当前基准数值 `6 篇` / `约 7265 字` / `0 篇` / `8 月 14 日`（`datetime="2026-08-14"`）。
 - [ ] 2. 文章总数 = `getPublishedPosts().length` = `/archive` 总篇数 = `/blog` 列表篇数（当前 6）；累计字数 = `Σ countChars(stripMarkdown(body))`（当前 7265 → 显示「约 7265 字」）；**单测**覆盖「多喂一篇已发布文章 → articleCount +1、totalChars 增加」；临时在 `src/content/blog/` 加一篇带正文的 md 重新 build，首页文章数/字数增加（其余页同步），删掉还原。
 - [ ] 3. 零数据与极大值：`computeSiteStats([], now)` → 0 篇 / `formatWordCount(0) = {pre:'',num:'0',unit:'字'}` / 0 篇 / `暂无更新`；`formatWordCount(120000000) = {pre:'约',num:'1.2',unit:'亿字'}`、极大 articleCount 文本不溢出；桌面与 375 无横向滚动、不出现 `NaN`/`undefined`/空白数字。
 - [ ] 4. `/activity/` 存在：年 → 月两级分组（`h2.act-year` 年倒序、`h3.act-month` 月倒序）、条目时间倒序，每条 `<time datetime="YYYY-MM-DD">` + 标题（+ 说明）；与纯函数 `groupActivities` 输出一致；同日多条按 `id` 升序稳定。
