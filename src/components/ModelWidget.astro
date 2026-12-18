@@ -517,6 +517,30 @@
     syncTabs();
     updateCurrent();
 
+    // ISSUE-006 I2：页脚进入视口底 240px 缓冲时桌宠整体让位（不改状态/localStorage），离开即恢复原态。
+    const footer = document.querySelector('.site-footer');
+    if (footer && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          const hit = entries.some((e) => e.isIntersecting);
+          const pet = widget();
+          if (!pet) return;
+          if (hit) {
+            if (document.activeElement && pet.contains(document.activeElement)) {
+              (document.activeElement as HTMLElement).blur();
+            }
+            pet.classList.add('is-yielding');
+            pet.setAttribute('inert', '');
+          } else {
+            pet.classList.remove('is-yielding');
+            pet.removeAttribute('inert');
+          }
+        },
+        { rootMargin: '0px 0px 240px 0px', threshold: 0 }
+      );
+      io.observe(footer);
+    }
+
     // 等页面 load 再挂载：首屏带宽让给 Hero 图和正文。
     if (savedMode !== 'off') {
       const startWhenIdle = (boot: () => void) => {
@@ -544,6 +568,17 @@
     bottom: 16px;
     z-index: 90;
     pointer-events: none;
+    translate: 0 0;
+    transition: opacity var(--dur) var(--ease), translate var(--dur) var(--ease);
+  }
+  /* ISSUE-006 I2：页脚临近（视口底 240px 缓冲内）桌宠整体让位；脚本同时加 inert 退出焦点/点按 */
+  .pet-widget.is-yielding {
+    opacity: 0;
+    translate: 0 10px;
+    pointer-events: none;
+  }
+  .pet-widget.is-yielding > * {
+    pointer-events: none !important;
   }
   .pet-stage-wrap,
   .pet-restore {
@@ -782,6 +817,6 @@
     .pet-widget { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .pet-panel, .pet-stage-wrap, .pet-tab, .pet-btn, .pet-restore { transition: none; }
+    .pet-widget, .pet-panel, .pet-stage-wrap, .pet-tab, .pet-btn, .pet-restore { transition: none; }
   }
 </style>

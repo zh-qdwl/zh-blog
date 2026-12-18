@@ -85,7 +85,7 @@ const ogImageUrl = new URL(ogImage ?? HERO_IMAGE, Astro.site);
         <div class={`page-grid layout-${layout}`}>
           {layout === 'sidebar' && <Sidebar />}
           <div class="page-main"><slot /></div>
-          {layout === 'toc' && <slot name="toc" />}
+          {layout === 'toc' && <div class="article-rail"><slot name="toc" /></div>}
         </div>
       </div>
     </main>

@@ -38,6 +38,17 @@ main.has-hero > .page {
 .page-main {
   min-width: 0; /* 防止长代码块把网格撑破 */
 }
+/* 文章右栏统一 sticky rail（ISSUE-006 I1，≥1101）：分享卡固定在上，目录在 rail 内部滚动 */
+.article-rail {
+  position: sticky;
+  top: 76px;
+  max-height: calc(100vh - 100px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  align-self: start;
+}
 
 .sidebar {
   display: flex;
@@ -329,16 +340,10 @@ main.has-hero > .page {
 /* ===== 页脚 ===== */
 .site-footer {
   border-top: 1px solid var(--border);
-  /* 底部用 --pet-safe（240px）给固定桌宠留安全区：滚到页底时页脚/正文/侧栏卡片都在桌宠之上可点 */
-  padding: 32px 0 var(--pet-safe);
+  /* ISSUE-006 I2：页脚恢复统一 32px 上下留白，不再为桌宠预留底部安全区；桌宠在页脚临近时由脚本让位 */
+  padding: 32px 0;
   color: var(--text-soft);
   font-size: 0.88rem;
-}
-/* 桌宠隐藏的环境（窄屏 / 无 hover 的触屏）：安全区恢复默认 32px，不留多余空白 */
-@media (max-width: 640px), (hover: none) {
-  .site-footer {
-    padding-bottom: 32px;
-  }
 }
 .footer-inner {
   display: flex;
@@ -383,6 +388,9 @@ main.has-hero > .page {
   }
   .toc {
     display: none;
+  }
+  .article-rail {
+    display: none; /* 右栏隐藏；分享块改用正文流的 inline 条 */
   }
 }
 

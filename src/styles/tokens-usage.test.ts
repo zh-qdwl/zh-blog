@@ -236,3 +236,43 @@ describe('P3-6 skip link 源扫描守卫', () => {
     expect(css, '应有 #content:focus { outline: none; }').toMatch(/#content:focus\s*\{[^}]*outline\s*:\s*none/);
   });
 });
+
+// ===== ISSUE-006 I2：去掉 --pet-safe 240px 页脚安全区，页脚 padding 统一 32px 0 =====
+
+function footerPaddingViolations(layoutCss: string, tokensCss: string): string[] {
+  const bad: string[] = [];
+  if (/--pet-safe/.test(stripComments(tokensCss))) bad.push('tokens.css 不应再声明 --pet-safe');
+  const layout = stripComments(layoutCss);
+  if (/--pet-safe/.test(layout)) bad.push('layout.css 不应再引用 --pet-safe');
+  const footer = layout.match(/\.site-footer\s*\{([^}]*)\}/);
+  if (!footer) {
+    bad.push('layout.css 缺少 .site-footer 规则');
+  } else {
+    if (!/padding\s*:\s*32px\s+0\s*;/.test(footer[1])) bad.push('.site-footer 应为 padding: 32px 0');
+  }
+  // 任何 .site-footer 规则都不该再单独写底部 padding（如媒体查询里恢复 32px 的旧覆盖）
+  if (/\.site-footer\s*\{[^}]*padding-bottom/.test(layout)) bad.push('.site-footer 不应再写 padding-bottom（旧底部安全区覆盖）');
+  return bad;
+}
+
+describe('ISSUE-006 I2：页脚无 --pet-safe 安全区（源扫描 + 自检）', () => {
+  const layoutCss = readFileSync(join(__dirname, 'layout.css'), 'utf-8');
+  const tokensCss = readFileSync(TOKENS_CSS, 'utf-8');
+
+  it('自检：旧写法（padding: 32px 0 var(--pet-safe) / 声明 --pet-safe / padding-bottom 覆盖）必须判违规', () => {
+    const hits = footerPaddingViolations('.site-footer { padding: 32px 0 var(--pet-safe); }', ':root { --pet-safe: 240px; }');
+    expect(hits.some((m) => m.includes('不应再声明 --pet-safe'))).toBe(true);
+    expect(hits.some((m) => m.includes('不应再引用 --pet-safe'))).toBe(true);
+    expect(hits.some((m) => m.includes('padding: 32px 0'))).toBe(true);
+
+    expect(footerPaddingViolations('.site-footer { padding: 32px 0; } @media (max-width: 640px) { .site-footer { padding-bottom: 32px; } }', ':root { --x: 1px; }').some((m) => m.includes('padding-bottom'))).toBe(true);
+    expect(footerPaddingViolations('.site-footer { padding: 32px 0; }', ':root { --x: 1px; }')).toEqual([]);
+  });
+
+  it('layout.css / tokens.css：无 --pet-safe，.site-footer 为 padding: 32px 0', () => {
+    const hits = footerPaddingViolations(layoutCss, tokensCss);
+    expect(hits, `I2 页脚守卫未通过：\n- ${hits.join('\n- ')}`).toEqual([]);
+    expect(layoutCss).not.toContain('--pet-safe');
+    expect(tokensCss).not.toContain('--pet-safe');
+  });
+});

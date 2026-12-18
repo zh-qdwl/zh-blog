@@ -5,7 +5,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import FormattedDate from '../../components/FormattedDate.astro';
 import Toc from '../../components/Toc.astro';
 import Comments from '../../components/Comments.astro';
-import ArticleEnd from '../../components/ArticleEnd.astro';
+import ArticleShare from '../../components/ArticleShare.astro';
 import { getPublishedPosts, type Post } from '../../lib/posts';
 import { getNeighbors, groupBySeries, getRelated } from '../../lib/posts-core';
 import { SITE_TITLE, AUTHOR, HERO_IMAGE } from '../../consts';
@@ -64,7 +64,10 @@ const articleLd = {
 <BaseLayout title={title} description={description} layout="toc" ogType="article" ogImage={cover}>
   {/* 结构化数据：set:html 直出，Astro 默认会把 {} 里的引号转义成 &quot; 让 JSON 失效 */}
   <script type="application/ld+json" is:inline set:html={JSON.stringify(articleLd)} slot="head" />
-  <Toc slot="toc" headings={headings} />
+  <Fragment slot="toc">
+    <ArticleShare post={post} variant="rail" />
+    <Toc headings={headings} />
+  </Fragment>
 
   {/* 文章页背景壁纸：fixed 全屏铺底 + 低透明度，正文卡片半透明垫底保证可读 */}
   <div
@@ -101,7 +104,7 @@ const articleLd = {
     <div class="prose">
       <Content />
     </div>
-    <ArticleEnd post={post} />
+    <ArticleShare post={post} variant="inline" />
     <Comments />
     {related.length > 0 && (
       <section class="related" aria-labelledby="related-title">
