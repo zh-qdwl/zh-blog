@@ -4,6 +4,7 @@
 import { AUTHOR, SITE_TITLE } from '../consts';
 import type { Post } from '../lib/posts';
 import {
+  COPYRIGHT_ORIGINAL_NOTE,
   COPYRIGHT_REPOST_NOTE,
   buildArticleUrl,
   formatCopyrightDate,
@@ -58,8 +59,8 @@ const dateISO = formatCopyrightISO(pubDate);
   <div class="copyright" id="copyright">
     <p class="cp-title">版权声明</p>
     <p class="cp-text">
-      本文由 <strong>{AUTHOR}</strong> 原创，发布于
-      <time datetime={dateISO}>{dateText}</time>，首发于「{SITE_TITLE}」。{COPYRIGHT_REPOST_NOTE}
+      本文由 <strong>{AUTHOR}</strong> 写于
+      <time datetime={dateISO}>{dateText}</time>，最初发表在「{SITE_TITLE}」。{COPYRIGHT_ORIGINAL_NOTE}{COPYRIGHT_REPOST_NOTE}
     </p>
     <p class="cp-link">
       <span>原文链接：</span>

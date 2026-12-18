@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import {
   SHARE_TEXT,
   SHARE_RESET_MS,
+  COPYRIGHT_ORIGINAL_NOTE,
   COPYRIGHT_REPOST_NOTE,
   buildArticleUrl,
   formatCopyrightDate,
@@ -64,9 +65,14 @@ describe('版权声明日期与转载约定（默认草案）', () => {
     expect(formatCopyrightISO(new Date('2026-01-05T00:00:00Z'))).toBe('2026-01-05');
   });
 
-  it('转载约定句为默认草案（非空、无占位符）', () => {
-    expect(COPYRIGHT_REPOST_NOTE.length).toBeGreaterThan(0);
-    expect(COPYRIGHT_REPOST_NOTE).toContain('转载');
+  it('版权声明两句固定文案为 2026-12-18 负责人定稿（方案 B）逐字一致', () => {
+    expect(COPYRIGHT_ORIGINAL_NOTE).toBe('文中如有引用或转载的内容，会单独注明来源。');
+    expect(COPYRIGHT_REPOST_NOTE).toBe(
+      '想转载？欢迎注明作者「昊」和原文链接后非商业分享；商用或整站搬运请先联系我。'
+    );
+    // 自检：定稿文案里不该残留旧草案字样，也不带占位符
+    expect(COPYRIGHT_ORIGINAL_NOTE).not.toContain('{');
     expect(COPYRIGHT_REPOST_NOTE).not.toContain('{');
+    expect(COPYRIGHT_REPOST_NOTE).not.toContain('未经授权');
   });
 });

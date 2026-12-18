@@ -13,8 +13,12 @@ export const SHARE_TEXT: Record<ShareStateKey, ShareText> = {
 /** success 态多久后自动回到 idle（ms） */
 export const SHARE_RESET_MS = 2600;
 
-/** 版权声明默认转载约定句（待负责人最终定稿；集中在这里便于上线前替换） */
-export const COPYRIGHT_REPOST_NOTE = '欢迎非商业转载，请注明作者与原文链接；未经授权请勿用于商业用途。';
+/** 版权声明固定文案（2026-12-18 负责人定稿 · 方案 B）：引用/转载来源说明句 */
+export const COPYRIGHT_ORIGINAL_NOTE = '文中如有引用或转载的内容，会单独注明来源。';
+
+/** 版权声明固定文案（2026-12-18 负责人定稿 · 方案 B）：转载约定句 */
+export const COPYRIGHT_REPOST_NOTE =
+  '想转载？欢迎注明作者「昊」和原文链接后非商业分享；商用或整站搬运请先联系我。';
 
 /** 文章分享/版权用的原文 URL：/blog/<postId>/（带尾斜杠，与 canonical 同源） */
 export function buildArticleUrl(site: URL | string, postId: string): string {
