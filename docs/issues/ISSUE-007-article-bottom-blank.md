@@ -1,7 +1,7 @@
 ---
 id: ISSUE-007
 title: 桌面端每篇文章正文后多出一整段空白
-status: open
+status: fixed
 owner: leader-my-blog-A班
 涉及: [my-blog]
 负责人: zhanghao
