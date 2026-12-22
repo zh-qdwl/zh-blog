@@ -1,4 +1,4 @@
-# Cloudflare Pages _headers 两个实测结论：
+# Cloudflare Workers Builds 部署的 _headers，两个实测结论：
 # 1) 注释不能夹在头声明之间，会让该块后续的头失效
 # 2) 一个路径块里堆多个路径时，只有第一条头生效
 #    （例如 /a,/b,/c 共用一个块，只有 Cache-Control 生效）
