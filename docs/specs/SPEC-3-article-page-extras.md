@@ -42,7 +42,7 @@ owner: 架构师
 | `src/lib/code-copy.ts`（新） | 复制按钮的文案、复位时长、可读名称（§3.1） |
 | `src/lib/code-copy.test.ts`（新） | 单测 |
 | `src/scripts/code-copy.ts`（新） | `mountCodeCopy(article)`：插按钮、绑事件 |
-| `src/pages/blog/[...slug].astro` | `:95-101` 换成 `<ArticleViews />` 加单独一行的标签；`.article-header` 末尾加摘要；脚本里挂 `mountCodeCopy` |
+| `src/pages/blog/[...slug].astro` | `:97-101` 换成 `<ArticleViews />` 加单独一行的标签（`:95-96` 的阅读时长不动）；`.article-header` 末尾加摘要；脚本里挂 `mountCodeCopy` |
 | `src/styles/base.css` | 加 `.code-copy`、`.code-copy-hint`（正文区样式都在这里，按钮又是脚本动态创建的，不能用组件内样式） |
 
 **不改**：`src/consts.ts`、`tokens.css`、`Comments.astro` 与 `comments/` 下全部组件、`src/lib/comments.ts`、`selection-flower.js`、`astro.config.mjs`、`package.json` 与锁文件。不加依赖，不加令牌。
@@ -150,7 +150,7 @@ export function formatViews(n: number): string;
 
 - 内容就是 `post.data.description`，与列表页 `PostCard.astro:34` 同源，不截断。构建时写进 HTML，不依赖 JavaScript。
 - `description` 去掉空白后为空时不输出整块。
-- 样式照原型 `:251-255`，写在 `[...slug].astro` 的 `<style>` 里。
+- 样式照原型 `:251-254`，写在 `[...slug].astro` 的 `<style>` 里。
 
 ### 3.4 对外契约
 
