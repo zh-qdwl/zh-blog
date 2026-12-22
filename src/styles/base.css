@@ -307,7 +307,9 @@ a.tag:hover {
 }
 
 /* 选区开花的画布：铺满正文，压在文字下面。
-   .prose 需要 position: relative 才能给 canvas 定位。 */
+   .prose 需要 position: relative 才能给 canvas 定位。
+   画布也是 .prose 的直接子元素，选择器必须写全、权重压过下面的 `> *`，
+   否则 absolute 被盖成 relative，画布会占掉和正文等高的一段空白（ISSUE-007）。 */
 .prose.has-flower-canvas {
   position: relative;
   isolation: isolate;
@@ -316,7 +318,7 @@ a.tag:hover {
   position: relative;
   z-index: 1;
 }
-.flower-canvas {
+.prose.has-flower-canvas > .flower-canvas {
   position: absolute;
   left: 0;
   top: 0;

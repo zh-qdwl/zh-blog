@@ -83,10 +83,9 @@ export function mountSelectionFlower(article) {
   collect();
 
   function resize() {
-    // 【关键】必须用 offsetWidth/offsetHeight 而不是 getBoundingClientRect()。
-    // canvas 是 .prose 的绝对定位子元素，一旦 canvas 尺寸写大，container 的
-    // 滚动高度会跟着变大，下一帧再测量就更大 —— 死循环，实测能涨到百万像素。
-    // offsetHeight 不受绝对定位子元素溢出影响，是安全的测量方式。
+    // 【关键】画布必须脱离文档流（base.css 里的 position: absolute），这里的测量才安全：
+    // 画布不占位，offsetHeight 就只反映正文自己的高度。画布一旦留在文档流里，
+    // 写大画布会撑高正文，下一次测量又更大 —— 越量越高。
     const w = article.clientWidth;
     const h = article.offsetHeight;
     if (!w || !h) return;
@@ -373,13 +372,6 @@ export function mountSelectionFlower(article) {
     if (resizeFrame) return;
     resizeFrame = win.requestAnimationFrame(() => {
       resizeFrame = 0;
-      // 高度突变兜底：正常的 resize 只可能因为窗口变窄/字体变化，
-      // 单次超过 1.5 倍基本就是测量失控，直接忽略并复位画布尺寸。
-      const next = article.offsetHeight;
-      if (height > 0 && next > height * 1.5) {
-        canvas.style.height = height + 'px';
-        return;
-      }
       resize();
     });
   };
