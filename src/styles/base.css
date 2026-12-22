@@ -371,6 +371,89 @@ a.tag:hover {
   font-weight: var(--shiki-dark-font-weight) !important;
   text-decoration: var(--shiki-dark-text-decoration) !important;
 }
+/* 代码一键复制（按钮由 src/scripts/code-copy.ts 插入，是 <pre> 的第一个子元素）。
+   右浮动让第一行代码自动绕开按钮，第二行起用满整行，代码多长、怎么换行都不会重叠。
+   宽度固定，三种状态切换时第一行不重新折行；上下负外边距把占位高度压到一行以内。
+   position: relative 写在按钮自己身上，不拿 <pre> 定位：触屏上 <pre> 是 static，鼠标设备上是 relative。 */
+.code-copy {
+  position: relative;
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 4.7rem;
+  height: 28px;
+  margin: -4px -6px -2px 12px;
+  padding: 0;
+  border: 1px solid var(--border-raised);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text-soft);
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+.code-copy:hover {
+  color: var(--link);
+  border-color: var(--brand);
+}
+.code-copy:focus-visible {
+  border-radius: var(--radius-sm);
+}
+.code-copy svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.code-copy .i-done,
+.code-copy .i-retry {
+  display: none;
+}
+.code-copy[data-copy-state='success'] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+.code-copy[data-copy-state='error'] {
+  color: var(--text);
+  border-color: var(--text-soft);
+}
+.code-copy[data-copy-state='success'] .i-copy,
+.code-copy[data-copy-state='error'] .i-copy {
+  display: none;
+}
+.code-copy[data-copy-state='success'] .i-done,
+.code-copy[data-copy-state='error'] .i-retry {
+  display: block;
+}
+.prose .code-copy-hint {
+  margin: -0.4em 0 1.2em;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--text);
+}
+/* 触屏与窄屏：看上去一样大，可点范围撑到 40px 高 */
+@media (hover: none), (max-width: 640px) {
+  .code-copy::after {
+    content: '';
+    position: absolute;
+    inset: -7px -4px;
+  }
+}
 .prose blockquote {
   margin: 1.2em 0;
   padding: 0.4em 1.2em;

@@ -6,6 +6,7 @@ import FormattedDate from '../../components/FormattedDate.astro';
 import Toc from '../../components/Toc.astro';
 import Comments from '../../components/Comments.astro';
 import ArticleShare from '../../components/ArticleShare.astro';
+import ArticleViews from '../../components/ArticleViews.astro';
 import { getPublishedPosts, type Post } from '../../lib/posts';
 import { getNeighbors, groupBySeries, getRelated } from '../../lib/posts-core';
 import { SITE_TITLE, AUTHOR, HERO_IMAGE } from '../../consts';
@@ -94,12 +95,22 @@ const articleLd = {
         )}
         {/* 阅读时长：构建期由 Markdown 原文估算，纯静态 */}
         <span class="read-time">· 约 {estimateReadMinutes(post.body ?? '')} 分钟</span>
-        {/* 浏览量：Twikoo 的 COUNTER_GET 提供，客户端填充 */}
-        <span class="views" hidden>· <span id="post-views">–</span> 次浏览</span>
-        {tags.map((tag) => (
-          <a class="tag" href={`/tags/${encodeURIComponent(tag)}/`}>{tag}</a>
-        ))}
+        <ArticleViews />
+        {tags.length > 0 && (
+          <span class="post-tags">
+            {tags.map((tag) => (
+              <a class="tag" href={`/tags/${encodeURIComponent(tag)}/`}>{tag}</a>
+            ))}
+          </span>
+        )}
       </div>
+      {/* 摘要与文章列表同源（frontmatter 的 description），构建期写进 HTML，不依赖 JavaScript */}
+      {description.trim() && (
+        <section class="article-summary" aria-label="摘要">
+          <p class="as-label">摘要</p>
+          <p class="as-text">{description}</p>
+        </section>
+      )}
     </header>
     <div class="prose">
       <Content />
@@ -189,6 +200,47 @@ const articleLd = {
   .article-header h1 {
     font-size: clamp(1.6rem, 3.5vw, 2.1rem);
     margin: 8px 0 12px;
+  }
+  /* 标签独占一行：浏览量出现或不出现，都不会改变标签和下面内容的位置 */
+  .post-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex-basis: 100%;
+  }
+  /* 文首摘要：四边框 + 小标，不用左侧粗竖条，免得和正文里的引用块混淆 */
+  .article-summary {
+    margin-top: 18px;
+    padding: 14px 16px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .as-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 6px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.5;
+    color: var(--text-soft);
+  }
+  .as-label::before {
+    content: '';
+    width: 3px;
+    height: 12px;
+    border-radius: var(--radius-xs);
+    background: var(--brand);
+  }
+  .as-text {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.75;
+    color: var(--text);
+    overflow-wrap: anywhere;
   }
   .series-banner {
     display: inline-flex;
@@ -327,10 +379,11 @@ const articleLd = {
 
 <script>
   import { mountSelectionFlower } from '../../scripts/selection-flower.js';
+  import { mountCodeCopy } from '../../scripts/code-copy';
 
   // 只在文章正文上挂载。字体加载完再收集文本节点，
   // 否则 offsetTop 之类的几何会按回退字体算，花开的位置会偏。
-  const prose = document.querySelector('.prose');
+  const prose = document.querySelector<HTMLElement>('.prose');
   if (prose) {
     const start = () => mountSelectionFlower(prose);
     if (document.fonts && document.fonts.status !== 'loaded') {
@@ -338,5 +391,7 @@ const articleLd = {
     } else {
       start();
     }
+    // 放在开花之后：开花挂载时会收集正文里的文字，此时按钮还没插进去
+    mountCodeCopy(prose);
   }
 </script>
