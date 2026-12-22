@@ -400,6 +400,16 @@ a.tag:hover {
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
     border-color var(--dur-fast) var(--ease);
 }
+/* 窄屏上往左挪 22px（-6px → 16px），和右下角的悬浮按钮横向错开：否则代码块滚到屏幕底部
+   附近时「复制」会被盖住一截，点到右边缘还会误触「返回顶部」。
+   16px 是按 FloatingActions.astro 算的：它的 right、按钮宽度，加进度环外扩的 5px，
+   就是悬浮按钮从屏幕右边占掉的宽度。改其中任何一个，这里要一起改。
+   800 不是全站断点，是重叠消失的宽度（约 780）取整。 */
+@media (max-width: 800px) {
+  .code-copy {
+    margin-right: 16px;
+  }
+}
 .code-copy:hover {
   color: var(--link);
   border-color: var(--brand);
