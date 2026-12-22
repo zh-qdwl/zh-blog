@@ -1,7 +1,7 @@
 ---
 id: SPEC-3
 title: 文章页小件（代码一键复制 / 浏览量显示 / 文首摘要）· 技术方案
-status: draft          # draft → confirmed
+status: confirmed      # draft → confirmed
 owner: 架构师
 涉及: [my-blog]
 负责人: zhanghao
