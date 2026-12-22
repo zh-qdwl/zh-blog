@@ -1,0 +1,1166 @@
+<!--
+id: REQ-003
+title: 文章页小件：代码一键复制、浏览量显示、文首摘要 · 交互原型
+status: draft
+owner: UI 设计师
+涉及: [my-blog]
+负责人: zhanghao
+来源引用:
+  - docs/requirements/REQ-003-article-page-extras.md（定稿 commit 926f018）
+  - src/styles/tokens.css · src/styles/base.css（现行令牌与正文样式，本件不新增令牌）
+  - src/pages/blog/[...slug].astro（文章页结构；.post-meta 里已有隐藏的 .views 占位）
+  - src/components/ArticleShare.astro（复制反馈的状态、文案语气与 2.6 秒复位）
+mock 声明: 原型不发任何网络请求；浏览量、「再次打开」、评论加载全部是本地模拟，数字是编的；6 篇文章的标题、摘要、正文与代码取自线上公开页面（2026-12-22），只为看真实长度；「复制」默认写入本机剪贴板，方便粘贴核对，也可在控制台切成模拟成功 / 模拟被拒绝
+评审记录:
+  - （待 AI 产品经理确认）
+待定项:
+  - 复制入口位置: 推荐「首行让位」（按钮在右上角，只有第一行代码给它让位），备选「独占顶行」— 待 AI 产品经理确认
+  - 标签位置: 推荐「标签另起一行」（浏览量晚到或拿不到时页面都不跳动），备选「保持同一行」— 待 AI 产品经理确认
+  - 摘要样式: 推荐「浅底卡 + 摘要小标」，备选「无框引导段」— 待 AI 产品经理确认
+  - 剪贴板被拒绝后要不要先试旧式复制（execCommand）再判失败: 站内两种写法都有，由架构师在方案里定；失败态的样子以本原型为准
+-->
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-copy-place="float" data-tags-row="own" data-summary="card">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>REQ-003 原型 · 文章页小件</title>
+<style>
+/* ========== 令牌：逐字取自 src/styles/tokens.css（只列用到的），本件不新增 ========== */
+:root {
+  --brand: #38bdf8;
+  --brand-ink: #0b1b2b;
+  --brand-soft: rgba(56, 189, 248, 0.16);
+  --link: #0369a1;
+  --bg: #ffffff;
+  --bg-soft: #f6f8fb;
+  --card: #ffffff;
+  --wallpaper-card-bg: rgba(255, 255, 255, 0.88);
+  --border: #e3e8ef;
+  --surface-raised: #ffffff;
+  --border-raised: #e3e8ef;
+  --text: #1f2328;
+  --text-soft: #5b6b7f;
+  --code-bg: #f6f8fa;
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-lift: 0 8px 24px rgba(15, 23, 42, 0.1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 220ms;
+  --dur-fast: 150ms;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+  --maxw-page: 1200px;
+  --maxw-prose: 720px;
+  --toc-w: 240px;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;
+}
+:root[data-theme='dark'] {
+  --link: #38bdf8;
+  --brand-soft: rgba(56, 189, 248, 0.14);
+  --bg: #0b1220;
+  --bg-soft: #131c2e;
+  --card: #111a2b;
+  --surface-raised: #1a2942;
+  --border-raised: #405573;
+  --wallpaper-card-bg: rgba(17, 26, 43, 0.88);
+  --border: #1f2a3d;
+  --text: #e2e8f0;
+  --text-soft: #93a1b5;
+  --code-bg: #131c2e;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-lift: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+/* ========== 现网样式（照搬 base.css / layout.css / [...slug].astro，不是本件改动） ========== */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 16px; line-height: 1.7; -webkit-font-smoothing: antialiased; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3, h4 { line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; }
+img { max-width: 100%; height: auto; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: var(--radius-xs); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.tag { display: inline-block; padding: 2px 10px; border-radius: var(--radius-pill); background: var(--brand-soft); color: var(--link); font-size: 0.78rem; line-height: 1.6; }
+a.tag:hover { background: var(--brand); color: var(--brand-ink); text-decoration: none; }
+.page { max-width: var(--maxw-page); margin: 0 auto; padding: 0 20px; }
+main { min-height: 60vh; padding: 32px 0 64px; }
+.layout-toc { display: grid; gap: 32px; align-items: start; grid-template-columns: minmax(0, 1fr) var(--toc-w); }
+.page-main { min-width: 0; }
+.article-rail { position: sticky; top: 76px; max-height: calc(100vh - 100px); display: flex; flex-direction: column; gap: 12px; min-width: 0; align-self: start; }
+.site-header { position: sticky; top: 0; z-index: 20; backdrop-filter: saturate(180%) blur(12px); background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--border); }
+.nav { display: flex; align-items: center; height: 60px; gap: 16px; }
+.nav-brand { font-weight: 800; font-size: 1.05rem; letter-spacing: 0.18em; color: var(--text); }
+.nav-links { display: flex; gap: 2px; margin-left: auto; }
+.nav-links a { padding: 6px 12px; border-radius: var(--radius-sm); color: var(--text-soft); font-size: 0.95rem; }
+.nav-links a:hover { color: var(--text); background: var(--bg-soft); text-decoration: none; }
+.nav-links a.is-current { color: var(--text); font-weight: 600; background: var(--brand-soft); }
+
+.article-body { max-width: var(--maxw-prose); background: var(--wallpaper-card-bg); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow); padding: 28px 32px; }
+.back-link { display: inline-block; margin-bottom: 20px; color: var(--text-soft); font-size: 0.9rem; }
+.article-header { margin-bottom: 32px; }
+.category { font-size: 0.85rem; color: var(--link); }
+.article-header h1 { font-size: clamp(1.6rem, 3.5vw, 2.1rem); margin: 8px 0 12px; }
+.series-banner { display: inline-flex; align-items: baseline; gap: 10px; margin-bottom: 10px; padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.85rem; }
+.sb-name { font-weight: 600; color: var(--link); }
+.sb-pos { color: var(--text-soft); font-size: 0.8rem; }
+.post-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--text-soft); }
+
+.prose { font-size: 1.02rem; }
+.prose h2 { margin-top: 2em; font-size: 1.5rem; padding-bottom: 0.3em; border-bottom: 1px solid var(--border); }
+.prose h3 { margin-top: 1.6em; font-size: 1.2rem; }
+.prose p, .prose ul, .prose ol { margin: 1em 0; }
+.prose code { font-family: var(--font-mono); font-size: 0.9em; background: var(--code-bg); padding: 0.15em 0.4em; border-radius: var(--radius-xs); }
+.prose pre { padding: 16px; border-radius: var(--radius); overflow-x: auto; border: 1px solid var(--border); font-size: 0.88rem; }
+.prose pre code { background: transparent; padding: 0; }
+:root[data-theme='dark'] .astro-code,
+:root[data-theme='dark'] .astro-code span { color: var(--shiki-dark) !important; background-color: var(--shiki-dark-bg) !important; }
+.prose blockquote { margin: 1.2em 0; padding: 0.4em 1.2em; border-left: 3px solid var(--brand); color: var(--text-soft); background: var(--bg-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.prose table { width: 100%; border-collapse: collapse; margin: 1.2em 0; font-size: 0.92rem; }
+.prose th, .prose td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; }
+.prose th { background: var(--bg-soft); }
+.prose .table-scroll { overflow-x: auto; margin: 1.2em 0; max-width: 100%; overscroll-behavior-x: contain; }
+.prose .table-scroll > table { margin: 0; }
+
+.article-share { min-width: 0; }
+.share-title { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; color: var(--text-soft); }
+.share-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--brand); border-radius: var(--radius-pill); background: var(--brand-soft); color: var(--link); font-family: inherit; font-size: 0.84rem; font-weight: 600; line-height: 1; cursor: pointer; }
+.share-btn:hover { background: var(--brand); color: var(--brand-ink); }
+.share-status { margin: 0; font-size: 0.8rem; color: var(--text-soft); }
+.article-share.is-rail { padding: 14px 16px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); display: flex; flex-direction: column; }
+.article-share.is-rail .share-title { margin: 0 0 10px; }
+.article-share.is-rail .share-status { margin: 8px 0 0; font-size: 0.76rem; line-height: 1.5; }
+.article-share.is-inline { margin-top: 28px; display: none; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.toc { min-height: 0; overflow-y: auto; padding: 18px 18px 18px 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); font-size: 0.88rem; }
+.toc-title { margin: 0 0 10px 8px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; color: var(--text-soft); }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc a { display: block; padding: 5px 8px; color: var(--text-soft); line-height: 1.5; }
+.toc a:hover { color: var(--text); text-decoration: none; }
+.toc .depth-3 a { padding-left: 20px; font-size: 0.84rem; }
+
+.related { margin-top: 44px; padding-top: 26px; border-top: 1px solid var(--border); }
+.related-title { margin: 0 0 14px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; color: var(--text-soft); }
+.related-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.related-list a { display: block; padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius); }
+.related-list a:hover { border-color: var(--brand); background: var(--bg-soft); text-decoration: none; }
+.r-title { display: block; font-weight: 600; font-size: 0.95rem; line-height: 1.45; }
+.r-desc { margin-top: 3px; font-size: 0.84rem; color: var(--text-soft); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.post-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--border); }
+.nav-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius); }
+a.nav-card:hover { border-color: var(--brand); text-decoration: none; }
+.nav-card.is-empty { opacity: 0.55; }
+.nav-card.is-next { text-align: right; align-items: flex-end; }
+.nav-label { color: var(--text-soft); font-size: 0.8rem; }
+.nav-title { font-weight: 600; font-size: 0.95rem; line-height: 1.4; }
+
+.page-title { margin: 0 0 24px; font-size: 1.9rem; }
+.post-list { display: flex; flex-direction: column; gap: 16px; list-style: none; margin: 0; padding: 0; }
+.post-card { padding: 20px 22px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow); }
+.post-card h3 { margin: 0 0 6px; font-size: 1.18rem; }
+.post-card h3 a { color: var(--text); }
+.post-card .desc { margin: 0 0 12px; color: var(--text-soft); font-size: 0.93rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+@media (max-width: 1100px) {
+  .layout-toc { grid-template-columns: minmax(0, 1fr); }
+  .article-rail { display: none; }
+  .article-share.is-inline { display: flex; }
+}
+@media (max-width: 640px) {
+  .page { padding: 0 16px; }
+  main { padding: 20px 0 48px; }
+  .nav-links { display: none; }
+  .tag, .post-meta a { padding: 5px 12px; font-size: 0.85rem; }
+  .tag { display: inline-flex; align-items: center; min-height: 40px; }
+  .post-meta { gap: 6px 10px; }
+  .article-body { padding: 20px 16px; }
+  .article-header { margin-bottom: 24px; }
+  .prose { line-height: 1.8; }
+  .prose p { margin: 0.9em 0; }
+  .prose pre { font-size: 0.82rem; }
+  .prose .table-scroll > table { min-width: 520px; table-layout: fixed; }
+  .post-nav { grid-template-columns: 1fr; gap: 10px; margin-top: 36px; padding-top: 22px; }
+  .nav-card { padding: 11px 14px; }
+  .nav-card.is-next { text-align: left; align-items: flex-start; }
+}
+
+/* ========== ★ 本件新增 1 · 代码一键复制 ==========
+   按钮是 <pre> 的第一个子元素、右浮动：第一行代码自动绕开它，从第二行起用满整行。
+   所以不管代码多长、怎么换行，按钮和文字在排版上就不会重叠。
+   宽度固定，「复制 / 已复制 / 重试」切换时第一行不会重新折行。
+   上下负外边距把占位高度压到一行以内：第一行放得下时，代码块高度不变；
+   放不下（多见于手机）只多折一行。 */
+.code-copy {
+  position: relative;
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 4.7rem;
+  height: 28px;
+  margin: -4px -6px -2px 12px;
+  padding: 0;
+  border: 1px solid var(--border-raised);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text-soft);
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.code-copy:hover { color: var(--link); border-color: var(--brand); }
+.code-copy:focus-visible { border-radius: var(--radius-sm); }
+.code-copy svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.code-copy .i-done, .code-copy .i-retry { display: none; }
+.code-copy[data-copy-state='success'] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.code-copy[data-copy-state='success'] .i-copy { display: none; }
+.code-copy[data-copy-state='success'] .i-done { display: block; }
+.code-copy[data-copy-state='error'] { color: var(--text); border-color: var(--text-soft); }
+.code-copy[data-copy-state='error'] .i-copy { display: none; }
+.code-copy[data-copy-state='error'] .i-retry { display: block; }
+.prose .code-copy-hint { margin: -0.4em 0 1.2em; font-size: 0.8rem; font-weight: 500; line-height: 1.6; color: var(--text); }
+/* 触屏与窄屏：看上去一样大，可点范围撑到 40px 高 */
+@media (hover: none), (max-width: 640px) {
+  .code-copy::after { content: ''; position: absolute; inset: -7px -4px; }
+}
+/* 备选变体：按钮独占顶行 */
+:root[data-copy-place='bar'] .code-copy { float: none; display: flex; margin: -6px -6px 6px auto; }
+
+/* ========== ★ 本件新增 2 · 浏览量 ==========
+   元素和位置现网已有（阅读时长之后）。没拿到数字之前整段不渲染，拿到后淡入。
+   标签单独成行，这样浏览量出现或不出现，下面的内容都不动。 */
+.post-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+:root[data-tags-row='own'] .post-tags { flex-basis: 100%; }
+:root[data-tags-row='inline'] .post-tags { display: contents; }
+.views { font-variant-numeric: tabular-nums; animation: views-in var(--dur) var(--ease); }
+@keyframes views-in { from { opacity: 0; } }
+
+/* ========== ★ 本件新增 3 · 文首摘要 ==========
+   四边框 + 小标，不用左侧粗竖条，免得和正文里的引用块混淆。 */
+.article-summary { margin-top: 18px; padding: 14px 16px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--radius); }
+.as-label { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; line-height: 1.5; color: var(--text-soft); }
+.as-label::before { content: ''; width: 3px; height: 12px; border-radius: var(--radius-xs); background: var(--brand); }
+.as-text { margin: 0; font-size: 0.95rem; line-height: 1.75; color: var(--text); overflow-wrap: anywhere; }
+/* 备选变体：无框引导段 */
+:root[data-summary='lead'] .article-summary { padding: 0 0 18px; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+:root[data-summary='lead'] .as-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root[data-summary='lead'] .as-text { font-size: 1.05rem; color: var(--text-soft); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .views { animation: none; }
+  .code-copy { transition: none; }
+}
+
+/* ========== 以下只属于原型，不进产品 ========== */
+.mock-comments { margin-top: 44px; padding: 18px; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--text-soft); font-size: 0.88rem; }
+.mock-qr { display: inline-flex; align-items: center; justify-content: center; width: 240px; max-width: 100%; height: 160px; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--text-soft); font-size: 0.82rem; }
+.proto-watermark { position: fixed; left: 12px; bottom: 12px; z-index: 600; margin: 0; padding: 5px 12px; border-radius: var(--radius-pill); background: var(--brand); color: var(--brand-ink); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; box-shadow: var(--shadow-lift); pointer-events: none; user-select: none; }
+.proto-console { position: fixed; right: 14px; bottom: 12px; z-index: 500; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 0.82rem; }
+.pc-toggle { height: 34px; padding: 0 14px; border: 1px solid var(--brand); border-radius: var(--radius-pill); background: var(--card); color: var(--text); font: 600 0.8rem/1 var(--font-sans); box-shadow: var(--shadow-lift); cursor: pointer; }
+.pc-panel { width: 372px; max-width: calc(100vw - 28px); max-height: calc(100vh - 70px); overflow-y: auto; padding: 14px 16px; border: 1px solid var(--border-raised); border-radius: var(--radius-card); background: var(--surface-raised); box-shadow: var(--shadow-lift); line-height: 1.55; }
+.pc-panel h2 { margin: 0 0 8px; font-size: 0.95rem; }
+.pc-panel h3 { margin: 0 0 6px; font-size: 0.74rem; color: var(--text-soft); }
+.pc-sec { padding: 10px 0; border-top: 1px solid var(--border-raised); }
+.pc-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-btn { min-height: 28px; padding: 4px 10px; border: 1px solid var(--border-raised); border-radius: var(--radius-pill); background: var(--bg-soft); color: var(--text); font: 500 0.74rem/1.3 var(--font-sans); cursor: pointer; }
+.pc-btn:hover { border-color: var(--brand); }
+.pc-btn[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 700; }
+.pc-note { margin: 6px 0 0; font-size: 0.72rem; color: var(--text-soft); }
+.pc-panel textarea { width: 100%; height: 64px; padding: 8px; border: 1px solid var(--border-raised); border-radius: var(--radius-sm); background: var(--card); color: var(--text); font: 0.74rem/1.5 var(--font-mono); }
+.pc-acc { margin: 0; padding-left: 20px; }
+.pc-acc li { margin-bottom: 7px; font-size: 0.76rem; }
+.pc-log { margin: 0; padding: 8px; max-height: 110px; overflow-y: auto; border-radius: var(--radius-sm); background: var(--bg-soft); color: var(--text-soft); font: 0.7rem/1.5 var(--font-mono); white-space: pre-wrap; }
+.phone-stage { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(6px); }
+.phone-stage iframe { width: 375px; height: min(740px, calc(100vh - 40px)); border: 1px solid var(--border-raised); border-radius: var(--radius-card); background: var(--bg); box-shadow: var(--shadow-lift); }
+:root[data-frame] .proto-console { display: none; }
+</style>
+</head>
+<body>
+<p class="proto-watermark" role="note">原型 · MOCK 数据 · 非线上</p>
+
+<header class="site-header"><div class="page nav">
+  <a class="nav-brand" href="#/blog/">HOWARD</a>
+  <nav class="nav-links" aria-label="主导航"><a href="#/blog/" data-mock>首页</a><a class="is-current" href="#/blog/">文章</a><a href="#/blog/" data-mock>关于</a></nav>
+</div></header>
+
+<main><div class="page">
+  <!-- 文章列表：只用来核对「摘要与列表一致」和「列表不显示浏览量」，本件不改它 -->
+  <section id="view-list" hidden>
+    <h1 class="page-title">文章</h1>
+    <ul class="post-list">
+      <li><article class="post-card"><a class="category" href="#/blog/" data-mock>教程</a><h3><a href="/blog/tmux-guide/">tmux 实用指南：会话、窗口与窗格</a></h3><p class="desc">从 server / session / window / pane 四层模型入手，把常用命令串成一条线——顺带纠正几个流传很广的错误快捷键，以及「窗口被压小」的根因和三种解法。</p><div class="post-meta"><time datetime="2026-08-14T00:00:00.000Z">2026年8月14日</time><a class="tag" href="#/blog/" data-mock>tmux</a><a class="tag" href="#/blog/" data-mock>Linux</a><a class="tag" href="#/blog/" data-mock>教程</a></div></article></li>
+      <li><article class="post-card"><a class="category" href="#/blog/" data-mock>教程</a><h3><a href="/blog/gvm-go-version-manager/">用 GVM 管理多版本 Go：安装、切换与那些坑</a></h3><p class="desc">从依赖环境到日常命令，把 GVM 讲清楚——包括 Go 1.5 之后的 bootstrap 链条为什么存在、-B 参数在什么时候能救命，以及哪些场景其实不该用它。</p><div class="post-meta"><time datetime="2026-08-14T00:00:00.000Z">2026年8月14日</time><a class="tag" href="#/blog/" data-mock>Go</a><a class="tag" href="#/blog/" data-mock>GVM</a><a class="tag" href="#/blog/" data-mock>教程</a></div></article></li>
+      <li><article class="post-card"><a class="category" href="#/blog/" data-mock>项目</a><h3><a href="/blog/pocket-tools/">我做了个微信小程序：昊玉工具箱</a></h3><p class="desc">六个高频小工具装进一个小程序，打开即用、用完带走。记录选型思路、三条自我约束，以及&#34;个人主体&#34;这个身份如何反过来塑造了产品形态。</p><div class="post-meta"><time datetime="2026-08-13T00:00:00.000Z">2026年8月13日</time><a class="tag" href="#/blog/" data-mock>小程序</a><a class="tag" href="#/blog/" data-mock>微信云开发</a><a class="tag" href="#/blog/" data-mock>Canvas</a></div></article></li>
+      <li><article class="post-card"><a class="category" href="#/blog/" data-mock>随笔</a><h3><a href="/blog/hello-world/">你好，世界 —— 我的第一篇博客</a></h3><p class="desc">用这篇文章测试博客的排版效果，也顺便记录一下开始写博客的初衷。</p><div class="post-meta"><time datetime="2026-08-11T00:00:00.000Z">2026年8月11日</time><a class="tag" href="#/blog/" data-mock>随笔</a></div></article></li>
+      <li><article class="post-card"><a class="category" href="#/blog/" data-mock>教程</a><h3><a href="/blog/how-to-write-posts/">如何写一篇新文章</a></h3><p class="desc">三步搞定：新建 Markdown 文件、填写文章信息、写正文。</p><div class="post-meta"><time datetime="2026-08-10T00:00:00.000Z">2026年8月10日</time><a class="tag" href="#/blog/" data-mock>教程</a><a class="tag" href="#/blog/" data-mock>指南</a></div></article></li>
+      <li><article class="post-card"><a class="category" href="#/blog/" data-mock>部署</a><h3><a href="/blog/deploy-on-cloudflare/">把博客部署到 Cloudflare Pages</a></h3><p class="desc">GitHub 连接 Cloudflare Pages，推送即自动上线，全程免费。</p><div class="post-meta"><time datetime="2026-08-09T00:00:00.000Z">2026年8月9日</time><a class="tag" href="#/blog/" data-mock>部署</a><a class="tag" href="#/blog/" data-mock>Cloudflare</a></div></article></li>
+    </ul>
+  </section>
+
+  <div class="layout-toc" id="view-article">
+    <div class="page-main">
+      <article class="article-body" data-slug="tmux-guide" data-short="tmux（15 段代码）">
+        <a href="#/blog/" class="back-link">← 返回文章列表</a>
+        <header class="article-header">
+          <a class="series-banner" href="#/blog/" data-mock><span class="sb-name">《终端效率工具》系列</span><span class="sb-pos">第 2 / 2 篇</span></a><a class="category" href="#/blog/" data-mock>教程</a>
+          <h1>tmux 实用指南：会话、窗口与窗格</h1>
+          <div class="post-meta"><time datetime="2026-08-14T00:00:00.000Z">2026年8月14日</time><span class="read-time">· 约 7 分钟</span><span class="views" hidden>· <span class="views-num"></span> 次浏览</span><span class="post-tags"><a class="tag" href="#/blog/" data-mock>tmux</a><a class="tag" href="#/blog/" data-mock>Linux</a><a class="tag" href="#/blog/" data-mock>教程</a></span></div>
+          <!-- ★ 文首摘要：静态输出，不依赖 JavaScript -->
+          <section class="article-summary" aria-label="摘要"><p class="as-label">摘要</p><p class="as-text">从 server / session / window / pane 四层模型入手，把常用命令串成一条线——顺带纠正几个流传很广的错误快捷键，以及「窗口被压小」的根因和三种解法。</p></section>
+        </header>
+        <div class="prose"><p>在服务器上跑一个要两小时的任务，SSH 一断，任务跟着没了——这是 tmux 最经典的使用场景。</p>
+<p>但把它只当成「防断线工具」有点浪费。tmux 真正的价值是<strong>把终端从窗口里解耦出来</strong>：进程活在服务端，你可以从任何地方接进去，也可以随时走开。理解了这一点，剩下的命令都是自然推论。</p>
+<h2 id="tmux-guide--一先建立心智模型">一、先建立心智模型</h2>
+<p>tmux 的所有概念是四层嵌套的，命令名基本都能对上其中一层：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="plaintext"><code><span class="line"><span>tmux server（后台守护进程，全局一个）</span></span>
+<span class="line"><span>└── session 会话        —— 一个工作上下文，比如「项目 A」</span></span>
+<span class="line"><span>    └── window 窗口     —— 会话里的一个标签页</span></span>
+<span class="line"><span>        └── pane 窗格   —— 窗口里切分出的一块区域</span></span></code></pre>
+<p>关键在于 <strong>server 独立于你的终端存在</strong>。你关掉终端模拟器、断开 SSH，server 和里面所有 session 照常运行。所谓「分离」（detach）不是关闭，只是<strong>把客户端从 server 上拔下来</strong>；「接入」（attach）则是重新插回去。</p>
+<p>搞清楚这层关系，<code>detach</code> / <code>attach</code> / <code>kill-session</code> 的区别就不用记了：拔线、插线、真删。</p>
+<h2 id="tmux-guide--二前缀键ctrlb">二、前缀键：Ctrl+b</h2>
+<p>tmux 的所有快捷键都要先按<strong>前缀键</strong> <code>Ctrl+b</code>。</p>
+<p>这里有个流传很广的写法错误：网上常写成 <code>Ctrl + b + d</code>，看着像三个键一起按。实际上是<strong>两步</strong>——先按住 Ctrl 再按 b，<strong>松开</strong>，然后单独按 d。写成 <code>Ctrl+b</code>，<code>d</code> 更准确。</p>
+<p>（<code>Ctrl+b</code> 和 Emacs、readline 的「光标左移」冲突，很多人会改成 <code>Ctrl+a</code>。这属于个人配置，本文一律按默认写。）</p>
+<h2 id="tmux-guide--三会话管理">三、会话管理</h2>
+<h3 id="tmux-guide--新建">新建</h3>
+<p>默认新建的会话按 0、1、2 编号。数字不直观，<strong>养成起名的习惯</strong>：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> new</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -s</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> myproject</span></span></code></pre>
+<p>想创建后不立刻进去（比如在启动脚本里预置几个会话），加 <code>-d</code>：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> new</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -s</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> myproject</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -d</span></span></code></pre>
+<h3 id="tmux-guide--分离">分离</h3>
+<p>在 tmux 里执行：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> detach</span></span></code></pre>
+<p>或者用快捷键 <code>Ctrl+b</code>，<code>d</code>。</p>
+<p>执行后你会退回到普通终端，但<strong>会话和里面的进程仍在后台运行</strong>。这就是 tmux 最核心的那个能力。</p>
+<h3 id="tmux-guide--查看">查看</h3>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ls</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># 等价的完整写法</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> list-sessions</span></span></code></pre>
+<p>输出形如 <code>myproject: 3 windows (created ...) (attached)</code>，末尾的 <code>attached</code> 表示当前有客户端连着它。</p>
+<h3 id="tmux-guide--接入">接入</h3>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> attach</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> myproject</span><span style="color:#6A737D;--shiki-dark:#6A737D">    # 按名称</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> attach</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 0</span><span style="color:#6A737D;--shiki-dark:#6A737D">            # 按编号</span></span></code></pre>
+<p><code>attach</code> 可以简写成 <code>a</code>。一个常用的组合是「有就进、没有就建」：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> attach</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> main</span><span style="color:#D73A49;--shiki-dark:#F97583"> ||</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> new</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -s</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> main</span></span></code></pre>
+<h3 id="tmux-guide--切换switch-和-attach-的区别">切换：<code>switch</code> 和 <code>attach</code> 的区别</h3>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> switch</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> other-session</span></span></code></pre>
+<p>这两个命令的分工经常被搞混，其实规则很简单：</p>
+<ul>
+<li><strong><code>attach</code></strong> —— 你<strong>在 tmux 外面</strong>，要连进去</li>
+<li><strong><code>switch</code></strong>（完整名 <code>switch-client</code>）—— 你<strong>已经在 tmux 里面</strong>，要把当前客户端切到另一个会话</li>
+</ul>
+<p>在 tmux 内部执行 <code>attach</code> 会报「sessions should be nested with care」，就是这个原因。</p>
+<p>日常更顺手的是快捷键 <code>Ctrl+b</code>，<code>s</code>：弹出一个交互式的会话列表，方向键选、回车进，不用记名字。</p>
+<h3 id="tmux-guide--重命名">重命名</h3>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> rename-session</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 0</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> myproject</span></span></code></pre>
+<p>快捷键 <code>Ctrl+b</code>，<code>$</code>。</p>
+<h3 id="tmux-guide--杀死">杀死</h3>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> kill-session</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> myproject</span><span style="color:#6A737D;--shiki-dark:#6A737D">   # 杀一个</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> kill-server</span><span style="color:#6A737D;--shiki-dark:#6A737D">                 # 全部干掉，server 一起退</span></span></code></pre>
+<h2 id="tmux-guide--四窗口window">四、窗口（window）</h2>
+<p>窗口相当于会话里的标签页，各自独占整个屏幕。全部通过前缀键操作：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格（可横向滚动）">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>按键</th><th>作用</th></tr></thead><tbody><tr><td><code>Ctrl+b</code>，<code>c</code></td><td>新建窗口（create）</td></tr><tr><td><code>Ctrl+b</code>，<code>n</code></td><td>下一个窗口（next）</td></tr><tr><td><code>Ctrl+b</code>，<code>p</code></td><td>上一个窗口（previous）</td></tr><tr><td><code>Ctrl+b</code>，<code>0</code>~<code>9</code></td><td>跳到指定编号的窗口</td></tr><tr><td><code>Ctrl+b</code>，<code>w</code></td><td>列出所有窗口，交互式选择</td></tr><tr><td><code>Ctrl+b</code>，<code>,</code></td><td>重命名当前窗口</td></tr><tr><td><code>Ctrl+b</code>，<code>&#x26;</code></td><td>关闭当前窗口（会要求确认）</td></tr></tbody></table></div>
+<p>窗口多了以后，<code>w</code> 比数字更实用——尤其是配合 <code>,</code> 给窗口起了名之后。</p>
+<h2 id="tmux-guide--五窗格pane">五、窗格（pane）</h2>
+<p>窗格是把一个窗口切成几块，同屏可见。这里要纠正一个常见错误：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格（可横向滚动）">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>按键</th><th>作用</th></tr></thead><tbody><tr><td><code>Ctrl+b</code>，<code>"</code></td><td><strong>上下</strong>分屏</td></tr><tr><td><code>Ctrl+b</code>，<code>%</code></td><td><strong>左右</strong>分屏</td></tr><tr><td><code>Ctrl+b</code>，方向键</td><td>在窗格间移动</td></tr><tr><td><code>Ctrl+b</code>，<code>o</code></td><td>循环切换到下一个窗格</td></tr><tr><td><code>Ctrl+b</code>，<code>q</code></td><td>显示窗格编号，此时按数字直接跳过去</td></tr><tr><td><code>Ctrl+b</code>，<code>z</code></td><td><strong>最大化/还原</strong>当前窗格</td></tr><tr><td><code>Ctrl+b</code>，<code>x</code></td><td>关闭当前窗格（会要求确认）</td></tr><tr><td><code>Ctrl+b</code>，<code>空格</code></td><td><strong>切换预设布局</strong>，不是分屏</td></tr></tbody></table></div>
+<p>有两点值得单独说：</p>
+<p><strong><code>Ctrl+b</code>，<code>空格</code> 不分屏。</strong> 很多资料把它和 <code>%</code> 并列成「左右分屏」，实际上它执行的是 <code>next-layout</code>——在 even-horizontal、even-vertical、main-horizontal 等几套预设布局之间轮换。窗格切乱了之后按几下空格，往往能一键排整齐，但它不会新建窗格。</p>
+<p><strong><code>Ctrl+b</code>，<code>z</code> 值得专门记住。</strong> 调试时把某个窗格临时全屏，看完再按一次还原，布局分毫不变。这是日常使用频率最高的窗格快捷键，却很少出现在入门教程里。</p>
+<p>至于回滚查看历史输出：<code>Ctrl+b</code>，<code>[</code> 进入复制模式，用方向键 / PgUp 翻，<code>q</code> 退出。不进复制模式是滚不动的——这也是新手最容易卡住的地方。</p>
+<h2 id="tmux-guide--六窗口被压小怎么办">六、窗口被压小怎么办</h2>
+<p>用久了一定会遇到：明明终端是全屏的，tmux 里的内容却只占左上角一小块，右侧和下方是大片空白。</p>
+<p><strong>根因</strong>：一个会话可以被多个客户端同时接入，而 tmux 默认要保证所有客户端看到的画面一致，于是<strong>把窗口尺寸压到最小的那个客户端</strong>。通常是你在别处（另一台机器、一个已经缩小的终端窗口）留了个没断开的连接。</p>
+<p>三种解法，从治标到治本：</p>
+<p><strong>1. 找出并踢掉那个小客户端</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> list-clients</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># 输出里能看到每个 client 的名字和尺寸，找到明显偏小的那个</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> detach-client</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /dev/pts/3</span></span></code></pre>
+<p><strong>2. 接入时直接把其他客户端踢掉</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> attach</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -d</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> myproject</span></span></code></pre>
+<p><code>-d</code> 的含义就是 detach others。日常单人使用，这是最省事的写法。</p>
+<p><strong>3. 改配置，从根上不再受制于小客户端</strong></p>
+<p>在 <code>~/.tmux.conf</code> 里加：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">set</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -g</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> window-size</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> largest</span></span></code></pre>
+<p>改成按<strong>最大</strong>的客户端定尺寸（tmux 2.9+）。老版本可以用窗口选项 <code>aggressive-resize</code>：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">setw</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -g</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> aggressive-resize</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> on</span></span></code></pre>
+<p>改完执行 <code>tmux source-file ~/.tmux.conf</code> 生效，不用重启 server。</p>
+<p>代价是：如果真有两人同时看同一个会话，小屏那边会看不全。单人用没有任何副作用。</p>
+<h2 id="tmux-guide--七速查表">七、速查表</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># 会话</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> new</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -s</span><span style="color:#D73A49;--shiki-dark:#F97583"> &#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF">nam</span><span style="color:#24292E;--shiki-dark:#E1E4E8">e</span><span style="color:#D73A49;--shiki-dark:#F97583">></span><span style="color:#6A737D;--shiki-dark:#6A737D">                 # 新建并进入</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> new</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -s</span><span style="color:#D73A49;--shiki-dark:#F97583"> &#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF">nam</span><span style="color:#24292E;--shiki-dark:#E1E4E8">e</span><span style="color:#D73A49;--shiki-dark:#F97583">></span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -d</span><span style="color:#6A737D;--shiki-dark:#6A737D">              # 新建但不进入</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ls</span><span style="color:#6A737D;--shiki-dark:#6A737D">                            # 列出所有会话</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> attach</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#D73A49;--shiki-dark:#F97583"> &#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF">nam</span><span style="color:#24292E;--shiki-dark:#E1E4E8">e</span><span style="color:#D73A49;--shiki-dark:#F97583">></span><span style="color:#6A737D;--shiki-dark:#6A737D">              # 接入（tmux 外部）</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> attach</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -d</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#D73A49;--shiki-dark:#F97583"> &#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF">nam</span><span style="color:#24292E;--shiki-dark:#E1E4E8">e</span><span style="color:#D73A49;--shiki-dark:#F97583">></span><span style="color:#6A737D;--shiki-dark:#6A737D">           # 接入并踢掉其他客户端</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> switch</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#D73A49;--shiki-dark:#F97583"> &#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF">nam</span><span style="color:#24292E;--shiki-dark:#E1E4E8">e</span><span style="color:#D73A49;--shiki-dark:#F97583">></span><span style="color:#6A737D;--shiki-dark:#6A737D">              # 切换（tmux 内部）</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> rename-session</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#D73A49;--shiki-dark:#F97583"> &#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF">ol</span><span style="color:#24292E;--shiki-dark:#E1E4E8">d</span><span style="color:#D73A49;--shiki-dark:#F97583">></span><span style="color:#D73A49;--shiki-dark:#F97583"> &#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF">ne</span><span style="color:#24292E;--shiki-dark:#E1E4E8">w</span><span style="color:#D73A49;--shiki-dark:#F97583">></span><span style="color:#6A737D;--shiki-dark:#6A737D"> # 重命名</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> kill-session</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#D73A49;--shiki-dark:#F97583"> &#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF">nam</span><span style="color:#24292E;--shiki-dark:#E1E4E8">e</span><span style="color:#D73A49;--shiki-dark:#F97583">></span><span style="color:#6A737D;--shiki-dark:#6A737D">        # 杀死会话</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> kill-server</span><span style="color:#6A737D;--shiki-dark:#6A737D">                   # 杀死全部</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># 客户端</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> list-clients</span><span style="color:#6A737D;--shiki-dark:#6A737D">                  # 查看接入的客户端及其尺寸</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">tmux</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> detach-client</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#D73A49;--shiki-dark:#F97583"> &#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF">clien</span><span style="color:#24292E;--shiki-dark:#E1E4E8">t</span><span style="color:#D73A49;--shiki-dark:#F97583">></span><span style="color:#6A737D;--shiki-dark:#6A737D">     # 踢掉指定客户端</span></span></code></pre>
+<p>快捷键一律以 <code>Ctrl+b</code> 开头：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格（可横向滚动）">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>层级</th><th>按键</th></tr></thead><tbody><tr><td>会话</td><td><code>d</code> 分离 · <code>s</code> 列表选择 · <code>$</code> 重命名</td></tr><tr><td>窗口</td><td><code>c</code> 新建 · <code>n</code>/<code>p</code> 前后切换 · <code>0</code>~<code>9</code> 跳转 · <code>w</code> 列表 · <code>,</code> 重命名 · <code>&#x26;</code> 关闭</td></tr><tr><td>窗格</td><td><code>"</code> 上下分 · <code>%</code> 左右分 · 方向键移动 · <code>q</code> 编号跳转 · <code>z</code> 最大化 · <code>x</code> 关闭 · <code>空格</code> 换布局</td></tr><tr><td>其他</td><td><code>[</code> 进入复制模式翻历史 · <code>?</code> 查看全部快捷键</td></tr></tbody></table></div>
+<p>最后一个 <code>Ctrl+b</code>，<code>?</code> 其实是最该记住的：它列出当前所有生效的绑定，比任何速查表都准，<code>q</code> 退出。</p>
+<h2 id="tmux-guide--小结">小结</h2>
+<p>tmux 的命令看着零散，但都挂在同一棵树上：<strong>server 托着 session，session 装着 window，window 切成 pane</strong>。<code>attach</code> / <code>detach</code> 操作的是客户端到 server 的连接，<code>kill-session</code> 才是真删；窗口被压小是「多客户端共享一个会话」的必然结果，不是 bug。</p>
+<p>把这三句话想明白，就不用背命令了。</p></div>
+        <section class="article-share is-inline" aria-label="分享本文"><p class="share-title">分享本文</p><button class="share-btn" type="button" data-mock>复制链接</button><p class="share-status">把链接发给朋友</p></section>
+        <section class="mock-comments" aria-label="评论">评论区（现状不变）</section>
+        <section class="related"><h2 class="related-title">相关内容</h2><ul class="related-list"><li><a href="/blog/gvm-go-version-manager/"><span class="r-title">用 GVM 管理多版本 Go：安装、切换与那些坑</span><span class="r-desc">从依赖环境到日常命令，把 GVM 讲清楚——包括 Go 1.5 之后的 bootstrap 链条为什么存在、-B 参数在什么时候能救命，以及哪些场景其实不该用它。</span></a></li><li><a href="/blog/how-to-write-posts/"><span class="r-title">如何写一篇新文章</span><span class="r-desc">三步搞定：新建 Markdown 文件、填写文章信息、写正文。</span></a></li></ul></section>
+        <nav class="post-nav" aria-label="上一篇与下一篇"><a class="nav-card" href="/blog/gvm-go-version-manager/" rel="prev"><span class="nav-label">← 上一篇</span><span class="nav-title">用 GVM 管理多版本 Go：安装、切换与那些坑</span></a><div class="nav-card is-empty is-next" aria-hidden="true"><span class="nav-label">下一篇 →</span><span class="nav-title">已是系列最后一篇</span></div></nav>
+      </article>
+      <article class="article-body" data-slug="gvm-go-version-manager" data-short="GVM（9 段）" hidden>
+        <a href="#/blog/" class="back-link">← 返回文章列表</a>
+        <header class="article-header">
+          <a class="series-banner" href="#/blog/" data-mock><span class="sb-name">《终端效率工具》系列</span><span class="sb-pos">第 1 / 2 篇</span></a><a class="category" href="#/blog/" data-mock>教程</a>
+          <h1>用 GVM 管理多版本 Go：安装、切换与那些坑</h1>
+          <div class="post-meta"><time datetime="2026-08-14T00:00:00.000Z">2026年8月14日</time><span class="read-time">· 约 7 分钟</span><span class="views" hidden>· <span class="views-num"></span> 次浏览</span><span class="post-tags"><a class="tag" href="#/blog/" data-mock>Go</a><a class="tag" href="#/blog/" data-mock>GVM</a><a class="tag" href="#/blog/" data-mock>教程</a></span></div>
+          <!-- ★ 文首摘要：静态输出，不依赖 JavaScript -->
+          <section class="article-summary" aria-label="摘要"><p class="as-label">摘要</p><p class="as-text">从依赖环境到日常命令，把 GVM 讲清楚——包括 Go 1.5 之后的 bootstrap 链条为什么存在、-B 参数在什么时候能救命，以及哪些场景其实不该用它。</p></section>
+        </header>
+        <div class="prose"><p>同时维护几个 Go 项目，迟早会撞上版本问题：老服务钉死在 1.12，新项目要用泛型，CI 上还跑着另一个版本。手动改 <code>GOROOT</code>、<code>PATH</code> 能用，但改错一次排查半天。</p>
+<p><strong>GVM</strong>（Go Version Manager）就是解决这件事的：一台机器上装多个 Go，一条命令切换。</p>
+<p>先说清适用范围，免得白折腾：<strong>GVM 只支持 Linux 和 macOS</strong>。它本质是一组 Shell 脚本，靠改写当前 Shell 的环境变量工作，Windows 下需要在 WSL 里用。</p>
+<h2 id="gvm-go-version-manager--一准备依赖">一、准备依赖</h2>
+<p>GVM 需要从源码编译 Go（或者至少要拉 Git 仓库、解压归档），所以编译工具链得先备齐：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Debian / Ubuntu</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">sudo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> apt-get</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> install</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> curl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> git</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> mercurial</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> make</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> binutils</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> bison</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> gcc</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> build-essential</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># RedHat / CentOS</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">sudo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> yum</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> install</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> curl</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> git</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> make</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> bison</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> gcc</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> glibc-devel</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># macOS</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">xcode-select</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --install</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">brew</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> update</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">brew</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> install</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> mercurial</span></span></code></pre>
+<p><code>mercurial</code>（hg）是历史遗留：早年 Go 的代码托管在 Google Code 上用的是 Mercurial。现在基本用不到了，但 GVM 的脚本里仍有分支会调用它，装上省事。</p>
+<h2 id="gvm-go-version-manager--二安装-gvm">二、安装 GVM</h2>
+<p>官方安装脚本：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">bash</span><span style="color:#D73A49;--shiki-dark:#F97583"> &#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> &#x3C;(</span><span style="color:#6F42C1;--shiki-dark:#B392F0">curl</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -s</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -S</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -L</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> https://raw.githubusercontent.com/moovweb/gvm/master/binscripts/gvm-installer)</span></span></code></pre>
+<p>如果你用的是 zsh，把开头的 <code>bash</code> 换成 <code>zsh</code> 即可——这决定了脚本往哪个配置文件里写初始化代码。</p>
+<p>这条命令做三件事：检查依赖、把 GVM 拉到 <code>~/.gvm</code>、在 <code>~/.bashrc</code> 或 <code>~/.zshrc</code> 末尾追加一行：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">[[ </span><span style="color:#D73A49;--shiki-dark:#F97583">-s</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> "</span><span style="color:#24292E;--shiki-dark:#E1E4E8">$HOME</span><span style="color:#032F62;--shiki-dark:#9ECBFF">/.gvm/scripts/gvm"</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> ]] &#x26;&#x26; </span><span style="color:#005CC5;--shiki-dark:#79B8FF">source</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> "</span><span style="color:#24292E;--shiki-dark:#E1E4E8">$HOME</span><span style="color:#032F62;--shiki-dark:#9ECBFF">/.gvm/scripts/gvm"</span></span></code></pre>
+<p><strong>这一行是 GVM 能工作的全部前提。</strong> <code>gvm</code> 不是一个可执行文件，而是一个 Shell 函数——它必须能修改<strong>当前 Shell 进程</strong>的 <code>GOROOT</code>、<code>GOPATH</code> 和 <code>PATH</code>。如果它是个独立的二进制，改的就只是子进程的环境，退出即失效。</p>
+<p>理解了这一点，后面两个常见问题就不用查了：</p>
+<ul>
+<li>
+<p><strong>装完 <code>gvm</code> 命令不存在</strong> —— 配置文件还没被重新读取。执行 <code>source ~/.bashrc</code> 或者重开一个终端。</p>
+</li>
+<li>
+<p><strong>CI / 脚本里 <code>gvm: command not found</code></strong> —— <code>.bashrc</code> 只在交互式 Shell 里加载，CI 的非交互 Shell 不会读它。在脚本开头显式 source：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">source</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> "</span><span style="color:#24292E;--shiki-dark:#E1E4E8">$HOME</span><span style="color:#032F62;--shiki-dark:#9ECBFF">/.gvm/scripts/gvm"</span></span></code></pre>
+<p>顺带一提，如果脚本开了 <code>set -u</code>，建议把 source 这行放在开启严格模式<strong>之前</strong>——GVM 的脚本会读到一些未定义变量，直接触发退出。</p>
+</li>
+</ul>
+<h2 id="gvm-go-version-manager--三装第一个-go-版本">三、装第一个 Go 版本</h2>
+<p>这里有个绕不开的历史包袱，值得先讲明白。</p>
+<p>Go 1.4 及以前，编译器是用 C 写的。<strong>从 Go 1.5 开始，Go 的编译器改用 Go 自己实现</strong>——于是产生了先有鸡还是先有蛋的问题：编译 Go 需要一个已经能用的 Go。这个「已经能用的 Go」就叫 <strong>bootstrap 编译器</strong>，通过环境变量 <code>GOROOT_BOOTSTRAP</code> 指定。</p>
+<p>所以从源码装 1.5+ 的标准流程是：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># 先装 1.4，-B 表示只下载预编译的二进制包，不走源码编译</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">gvm</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> install</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> go1.4</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -B</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">gvm</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> use</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> go1.4</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">export</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> GOROOT_BOOTSTRAP</span><span style="color:#D73A49;--shiki-dark:#F97583">=</span><span style="color:#24292E;--shiki-dark:#E1E4E8">$GOROOT</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># 再装目标版本</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">gvm</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> install</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> go1.12.8</span></span></code></pre>
+<p>注意 <code>go1.4</code> 那行必须带 <code>-B</code>。Go 1.4 依赖的是十来年前的 C 工具链，在今天的 GCC / Xcode 上源码编译大概率直接失败。</p>
+<h3 id="gvm-go-version-manager--但更实用的做法是全都用--b">但更实用的做法是：全都用 <code>-B</code></h3>
+<p>上面这套 bootstrap 流程只在你<strong>需要从源码编译</strong>时才有意义。日常开发不需要——直接装官方预编译包就行：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">gvm</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> install</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> go1.21.5</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -B</span></span></code></pre>
+<p><code>-B</code> 跳过整个编译过程，几十秒装完，也不用管 bootstrap 链条。</p>
+<p>而且这条链条本身在不断变化：Go 1.20 起把 bootstrap 要求从 Go 1.4 提高到了 Go 1.17.13，Go 1.22 又提到了 Go 1.20，之后每隔几个版本还会再抬一次。也就是说，<strong>装新版本 Go 时用 go1.4 做 bootstrap 已经行不通了</strong>，得先装一个足够新的中间版本。真要从源码编译，先去目标版本的 Release Notes 确认它要求的 bootstrap 版本。</p>
+<p><code>-B</code> 的唯一限制是官方得有对应平台的预编译包。比较容易踩的是 Apple Silicon：<code>darwin/arm64</code> 的官方二进制从 Go 1.16 才开始提供，更老的版本在 M 系列芯片上只能装 <code>darwin/amd64</code> 包靠 Rosetta 跑。</p>
+<h2 id="gvm-go-version-manager--四日常命令">四、日常命令</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格（可横向滚动）">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>命令</th><th>作用</th></tr></thead><tbody><tr><td><code>gvm listall</code></td><td>列出所有可安装的版本</td></tr><tr><td><code>gvm install go1.21.5 -B</code></td><td>安装指定版本（<code>-B</code> = 用预编译二进制）</td></tr><tr><td><code>gvm list</code></td><td>列出已安装的版本，当前版本前有 <code>=></code></td></tr><tr><td><code>gvm use go1.21.5</code></td><td>切换版本，<strong>仅对当前 Shell 生效</strong></td></tr><tr><td><code>gvm use go1.21.5 --default</code></td><td>切换并设为默认，新开的终端也用它</td></tr><tr><td><code>gvm uninstall go1.21.5</code></td><td>卸载某个版本</td></tr><tr><td><code>gvm implode</code></td><td>删除 GVM 自身和所有已装的 Go</td></tr></tbody></table></div>
+<p>两个容易混的点：</p>
+<p><strong><code>gvm use</code> 的作用域只有当前 Shell。</strong> 开三个终端窗口，就是三份互相独立的环境——这其实是特性不是缺陷，你可以在 A 窗口用 1.12 跑老服务，B 窗口用 1.21 写新代码。要持久化就加 <code>--default</code>。</p>
+<p><strong><code>gvm listall</code> 的结果可能不全。</strong> 它去拉 Go 官方仓库的 tag 列表，网络不通或本地缓存过期时会缺最新版本。可以先 <code>gvm install</code> 试试，很多时候 listall 里没有的版本照样装得上。</p>
+<h2 id="gvm-go-version-manager--五pkgsetgvm-的另一半">五、pkgset：GVM 的另一半</h2>
+<p>GVM 除了管 Go 版本，还能管 <code>GOPATH</code>，这部分叫 <strong>pkgset</strong>：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">gvm</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> pkgset</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> create</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> myproject</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">gvm</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> pkgset</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> use</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> myproject</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">gvm</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> pkgset</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> list</span></span></code></pre>
+<p>每个 pkgset 是一个独立的 <code>GOPATH</code>，用来把不同项目的依赖隔开。这在 GOPATH 时代是刚需——那时候所有项目的依赖都堆在同一个 <code>$GOPATH/src</code> 下，版本冲突是家常便饭。</p>
+<p><strong>Go Modules 出现之后，pkgset 基本没用了。</strong> 依赖版本由 <code>go.mod</code> 精确锁定，模块缓存在 <code>GOMODCACHE</code> 里按版本号共存，本来就不会互相污染。</p>
+<p>但 pkgset 有个副作用你得知道：<strong>GVM 会接管 <code>GOPATH</code></strong>，把它指向 <code>~/.gvm/pkgsets/&#x3C;版本>/global</code>。如果你原来习惯 <code>GOPATH=$HOME/go</code>，装完 GVM 会发现 <code>go install</code> 出来的命令行工具跑到别处去了。<code>echo $GOPATH</code> 确认一下，需要的话在 <code>.bashrc</code> 里 source GVM <strong>之后</strong>再显式覆盖回来。</p>
+<h2 id="gvm-go-version-manager--六什么时候不该用-gvm">六、什么时候不该用 GVM</h2>
+<p>GVM 是个 2013 年前后的项目，解决的是那个年代的问题。今天有几个场景，用别的方案更合适：</p>
+<p><strong>如果你只是要给不同项目锁不同版本 ——Go 1.21 起官方内置了这个能力。</strong> 在 <code>go.mod</code> 里写：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="plaintext"><code><span class="line"><span>go 1.21</span></span>
+<span class="line"><span>toolchain go1.22.5</span></span></code></pre>
+<p><code>go</code> 命令会自动下载并使用对应的工具链，不需要任何第三方工具，团队成员和 CI 也自动对齐。这是现在的首选做法。</p>
+<p><strong>如果你只是想临时试一个版本 ——官方的 <code>golang.org/dl</code> 更轻：</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">go</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> install</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> golang.org/dl/go1.20.14@latest</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">go1.20.14</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> download</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">go1.20.14</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> version</span></span></code></pre>
+<p>装完得到一个 <code>go1.20.14</code> 命令，和主版本并存，互不干扰。</p>
+<p><strong>如果你本来就在用 asdf / mise 管理多语言运行时</strong>，直接加 Go 插件，没必要为 Go 单独引入一套工具。</p>
+<p><strong>如果是 CI 或容器</strong>，用官方镜像 <code>golang:1.21</code> 或者 <code>actions/setup-go</code>，比在构建环境里装 GVM 干净得多。</p>
+<p>那 GVM 还剩什么场景？<strong>需要在同一台开发机上快速切换很多个 Go 版本、并且要跑到 Go 1.21 之前的老版本</strong>——比如维护一批历史项目，或者做跨版本的兼容性验证。这时 GVM 的 <code>gvm use</code> 依然是最顺手的。</p>
+<h2 id="gvm-go-version-manager--小结">小结</h2>
+<p>GVM 的核心就三件事：<strong>靠 source 进 Shell 的函数改环境变量</strong>、<strong><code>-B</code> 决定装二进制还是编译源码</strong>、<strong><code>gvm use</code> 只影响当前 Shell</strong>。这三点想明白了，剩下的命令查表就行。</p>
+<p>至于用不用它——先问自己是不是真需要在一台机器上频繁横跳多个 Go 版本。如果只是想让每个项目用对版本，<code>go.mod</code> 里的 <code>toolchain</code> 一行就够了。</p></div>
+        <section class="article-share is-inline" aria-label="分享本文"><p class="share-title">分享本文</p><button class="share-btn" type="button" data-mock>复制链接</button><p class="share-status">把链接发给朋友</p></section>
+        <section class="mock-comments" aria-label="评论">评论区（现状不变）</section>
+        <section class="related"><h2 class="related-title">相关内容</h2><ul class="related-list"><li><a href="/blog/tmux-guide/"><span class="r-title">tmux 实用指南：会话、窗口与窗格</span><span class="r-desc">从 server / session / window / pane 四层模型入手，把常用命令串成一条线——顺带纠正几个流传很广的错误快捷键，以及「窗口被压小」的根因和三种解法。</span></a></li><li><a href="/blog/how-to-write-posts/"><span class="r-title">如何写一篇新文章</span><span class="r-desc">三步搞定：新建 Markdown 文件、填写文章信息、写正文。</span></a></li></ul></section>
+        <nav class="post-nav" aria-label="上一篇与下一篇"><div class="nav-card is-empty" aria-hidden="true"><span class="nav-label">← 上一篇</span><span class="nav-title">已是系列第一篇</span></div><a class="nav-card is-next" href="/blog/tmux-guide/" rel="next"><span class="nav-label">下一篇 →</span><span class="nav-title">tmux 实用指南：会话、窗口与窗格</span></a></nav>
+      </article>
+      <article class="article-body" data-slug="pocket-tools" data-short="工具箱（无代码）" hidden>
+        <a href="#/blog/" class="back-link">← 返回文章列表</a>
+        <header class="article-header">
+          <a class="category" href="#/blog/" data-mock>项目</a>
+          <h1>我做了个微信小程序：昊玉工具箱</h1>
+          <div class="post-meta"><time datetime="2026-08-13T00:00:00.000Z">2026年8月13日</time><span class="read-time">· 约 6 分钟</span><span class="views" hidden>· <span class="views-num"></span> 次浏览</span><span class="post-tags"><a class="tag" href="#/blog/" data-mock>小程序</a><a class="tag" href="#/blog/" data-mock>微信云开发</a><a class="tag" href="#/blog/" data-mock>Canvas</a></span></div>
+          <!-- ★ 文首摘要：静态输出，不依赖 JavaScript -->
+          <section class="article-summary" aria-label="摘要"><p class="as-label">摘要</p><p class="as-text">六个高频小工具装进一个小程序，打开即用、用完带走。记录选型思路、三条自我约束，以及&#34;个人主体&#34;这个身份如何反过来塑造了产品形态。</p></section>
+        </header>
+        <div class="prose"><p>起因很朴素：压个图、拼张长图、把发票上的字抠出来——这些事一年要做上几十次，但为每一件装一个小程序太重了，用完就想删。</p>
+<p>于是我把这些高频动作收进了一个小程序：<strong>昊玉工具箱</strong>。目标只有一句话——<strong>打开即用，用完带走成果</strong>。</p>
+<h2 id="pocket-tools--首发的六个工具">首发的六个工具</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格（可横向滚动）">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>工具</th><th>做什么</th><th>怎么实现</th></tr></thead><tbody><tr><td>OCR 图片转文字</td><td>拍照/选图 → 识别印刷体 → 文字可复制</td><td>云函数代理百度 OCR</td></tr><tr><td>图片压缩 / 格式转换</td><td>调质量或尺寸 → 导出，JPG ⇄ PNG</td><td>纯前端 Canvas</td></tr><tr><td>拼图 / 长图拼接</td><td>多图竖拼 / 横拼 / 网格</td><td>纯前端 Canvas</td></tr><tr><td>二维码生成</td><td>文本转码，也能反向扫码解码</td><td>本地 QR 库</td></tr><tr><td>简历制作</td><td>简约 / 双语 / 黑白 三套 Word 模板</td><td>云存储直接下载</td></tr><tr><td>图片加水印</td><td>文字或图片水印，可拖拽定位，实时预览</td><td>纯前端 Canvas</td></tr></tbody></table></div>
+<p>每个工具的结果都统一支持「保存到相册 / 复制」。这一条看着不起眼，但它决定了整个产品的手感：工具类小程序最怕的是<strong>做完了东西却带不走</strong>。</p>
+<p>首页会按你本地的使用次数动态排出「常用工具」前五——这个统计<strong>只存在你自己手机上，不上传</strong>。</p>
+<h2 id="pocket-tools--三条自我约束">三条自我约束</h2>
+<p>做的过程中给自己立了三条规矩，回头看，它们比功能清单更重要。</p>
+<h3 id="pocket-tools--一只允许一个工具走-api">一、只允许一个工具走 API</h3>
+<p>六个工具里，只有 OCR 需要调外部服务，其余全部在端上用 Canvas 算完。</p>
+<p>这不是偷懒，是刻意的：每多一个 API 就多一份成本、多一个故障点、多一处密钥要保管。招牌工具有一个就够了，其余的能在本地算就在本地算——用户不用等网络，我不用付账单。</p>
+<p>OCR 的密钥走微信云开发的云函数，<strong>只存在云函数的环境变量里，前端代码里一个字符都没有</strong>。仓库里只有一份 <code>.env.example</code> 占位。</p>
+<h3 id="pocket-tools--二不编造数字">二、不编造数字</h3>
+<p>首页有个「当前在线人数」的胶囊。它是真的——<code>presence</code> 云函数按设备心跳去重，统计近 5 分钟活跃数。</p>
+<p>关键在于：<strong>云函数没部署或者断网时，这个胶囊直接不显示</strong>，而不是退回到一个随机数或者写死的 “1024 人在线”。</p>
+<p>这种地方一旦开始编，产品里所有的数字就都不可信了。宁可少一个胶囊。</p>
+<h3 id="pocket-tools--三广告默认全关">三、广告默认全关</h3>
+<p>结果页的 Banner 和 OCR 的激励视频都做好了，但开关在云数据库里，<strong>达标前默认全部关闭</strong>。</p>
+<p>流量主要累计 UV 到一千才能开通，在那之前挂广告位只会拖慢加载、恶心用户，一分钱也赚不到。功能先写好，等真到那天改一个字段就行。</p>
+<h2 id="pocket-tools--个人主体是一道硬边界">「个人主体」是一道硬边界</h2>
+<p>这是我做之前没预料到的：<strong>注册主体的类型直接决定了产品能长成什么样。</strong></p>
+<p>个人主体不能开通虚拟支付，所以 v1 做不了付费会员和内购，变现只能靠广告；不能做 AI 问答类的”深度合成”小程序；不碰金融理财；再加上微信官方规范禁止测算类（算命、星座、占卜）、禁止做小程序导航和互推排行榜、禁止诱导分享。</p>
+<p>这些约束一条条划掉之后，剩下的空间反而清楚了：<strong>做纯粹的工具，靠好用留住人</strong>。</p>
+<p>至于方向，我采取的是”先通用起步”：六个工具刻意跨了不同人群，等后台埋点跑一段时间，看哪类人真的沉淀下来，再往那个方向收窄加深。埋点只有三个事件——进入工具、开始使用、导出成果，够回答”谁在用、用到哪一步”就行。</p>
+<h2 id="pocket-tools--怎么保证它不出错">怎么保证它不出错</h2>
+<p>小程序没有 DOM，测试是个麻烦事。我的做法是<strong>把纯逻辑从界面里抽出来</strong>：尺寸计算、拼图布局、输入校验、OCR 结果解析、水印几何、内容安全解析、埋点、广告配置——这些全是不依赖 <code>wx</code> API 的纯函数，放进 <code>utils/</code>，用 Jest 直接在 Node 里测，目前 13 个 suite、44 个用例。</p>
+<p>剩下的 Canvas 绘制和界面主流程测不了，就老老实实在开发者工具和真机上跑。<strong>分不清哪些能自动测、哪些只能手动验，是这类项目最容易翻车的地方。</strong></p>
+<p>UI 这边单独写了一份 <code>DESIGN.md</code> 作为唯一事实来源：颜色、间距、字号、动效时长全部令牌化，改界面前先读它。这份文档是被坑出来的——早期出过”白色图标压在浅玫红底盘上几乎看不见”的 bug，之后就在文档里写死了规则：<strong>图标底盘用浅色，图标本身用对应主色，绝不把浅色前景压在浅色底上</strong>。</p>
+<p>顺带一提，全站动效都尊重系统的「减少动态效果」设置。</p>
+<h2 id="pocket-tools--去哪儿找它">去哪儿找它</h2>
+<span class="mock-qr">小程序码（原型用占位图）</span>
+<ul>
+<li><strong>电脑上</strong>：用手机微信扫上面的码</li>
+<li><strong>手机上</strong>：长按图片识别（在微信里打开这个页面最稳）</li>
+<li>或者直接在微信里搜小程序「<strong>昊玉工具箱</strong>」</li>
+</ul>
+<p>不用下载，用完关掉即可。有想加的工具，或者哪个地方用着别扭，欢迎在<a href="#/blog/" data-mock>留言板</a>告诉我。</p></div>
+        <section class="article-share is-inline" aria-label="分享本文"><p class="share-title">分享本文</p><button class="share-btn" type="button" data-mock>复制链接</button><p class="share-status">把链接发给朋友</p></section>
+        <section class="mock-comments" aria-label="评论">评论区（现状不变）</section>
+        
+        <nav class="post-nav" aria-label="上一篇与下一篇"><a class="nav-card" href="/blog/hello-world/" rel="prev"><span class="nav-label">← 上一篇</span><span class="nav-title">你好，世界 —— 我的第一篇博客</span></a><div class="nav-card is-empty is-next" aria-hidden="true"><span class="nav-label">下一篇 →</span><span class="nav-title">没有更早的文章了</span></div></nav>
+      </article>
+      <article class="article-body" data-slug="hello-world" data-short="你好，世界（1 段）" hidden>
+        <a href="#/blog/" class="back-link">← 返回文章列表</a>
+        <header class="article-header">
+          <a class="category" href="#/blog/" data-mock>随笔</a>
+          <h1>你好，世界 —— 我的第一篇博客</h1>
+          <div class="post-meta"><time datetime="2026-08-11T00:00:00.000Z">2026年8月11日</time><span class="read-time">· 约 1 分钟</span><span class="views" hidden>· <span class="views-num"></span> 次浏览</span><span class="post-tags"><a class="tag" href="#/blog/" data-mock>随笔</a></span></div>
+          <!-- ★ 文首摘要：静态输出，不依赖 JavaScript -->
+          <section class="article-summary" aria-label="摘要"><p class="as-label">摘要</p><p class="as-text">用这篇文章测试博客的排版效果，也顺便记录一下开始写博客的初衷。</p></section>
+        </header>
+        <div class="prose"><p>这是我博客的第一篇文章 🎉。如果你能看到这段文字，说明博客已经成功跑起来了。</p>
+<h2 id="hello-world--为什么写博客">为什么写博客</h2>
+<p>写作是最好的思考方式之一。把学到的东西写下来，既能加深理解，也能帮到遇到同样问题的人。</p>
+<h2 id="hello-world--支持哪些排版">支持哪些排版</h2>
+<p>正文支持 <strong>加粗</strong>、<em>斜体</em>、<code>行内代码</code>，以及链接、列表、引用等常见 Markdown 语法。</p>
+<blockquote>
+<p>这是一段引用。适合用来放名言或重点提示。</p>
+</blockquote>
+<p>代码块也有语法高亮：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="js"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">function</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> hello</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">name</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) {</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  console.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">log</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">`Hello, ${</span><span style="color:#24292E;--shiki-dark:#E1E4E8">name</span><span style="color:#032F62;--shiki-dark:#9ECBFF">}!`</span><span style="color:#24292E;--shiki-dark:#E1E4E8">);</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">hello</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">'world'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">);</span></span></code></pre>
+<ul>
+<li>无序列表项一</li>
+<li>无序列表项二</li>
+<li>无序列表项三</li>
+</ul>
+<ol>
+<li>有序列表项一</li>
+<li>有序列表项二</li>
+</ol>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格（可横向滚动）">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>功能</th><th>是否支持</th></tr></thead><tbody><tr><td>深浅色切换</td><td>✅</td></tr><tr><td>RSS 订阅</td><td>✅</td></tr><tr><td>站点地图</td><td>✅</td></tr></tbody></table></div>
+<p>接下来就可以开始写属于你自己的内容啦。</p></div>
+        <section class="article-share is-inline" aria-label="分享本文"><p class="share-title">分享本文</p><button class="share-btn" type="button" data-mock>复制链接</button><p class="share-status">把链接发给朋友</p></section>
+        <section class="mock-comments" aria-label="评论">评论区（现状不变）</section>
+        
+        <nav class="post-nav" aria-label="上一篇与下一篇"><a class="nav-card" href="/blog/how-to-write-posts/" rel="prev"><span class="nav-label">← 上一篇</span><span class="nav-title">如何写一篇新文章</span></a><a class="nav-card is-next" href="/blog/pocket-tools/" rel="next"><span class="nav-label">下一篇 →</span><span class="nav-title">我做了个微信小程序：昊玉工具箱</span></a></nav>
+      </article>
+      <article class="article-body" data-slug="how-to-write-posts" data-short="写文章（1 段）" hidden>
+        <a href="#/blog/" class="back-link">← 返回文章列表</a>
+        <header class="article-header">
+          <a class="category" href="#/blog/" data-mock>教程</a>
+          <h1>如何写一篇新文章</h1>
+          <div class="post-meta"><time datetime="2026-08-10T00:00:00.000Z">2026年8月10日</time><span class="read-time">· 约 2 分钟</span><span class="views" hidden>· <span class="views-num"></span> 次浏览</span><span class="post-tags"><a class="tag" href="#/blog/" data-mock>教程</a><a class="tag" href="#/blog/" data-mock>指南</a></span></div>
+          <!-- ★ 文首摘要：静态输出，不依赖 JavaScript -->
+          <section class="article-summary" aria-label="摘要"><p class="as-label">摘要</p><p class="as-text">三步搞定：新建 Markdown 文件、填写文章信息、写正文。</p></section>
+        </header>
+        <div class="prose"><p>在这个博客里发一篇新文章非常简单，只需要三步。</p>
+<h2 id="how-to-write-posts--第一步新建文件">第一步：新建文件</h2>
+<p>在 <code>src/content/blog/</code> 目录下新建一个 Markdown 文件，文件名就是文章的网址（slug）。比如 <code>my-first-trip.md</code>，访问地址就是 <code>/blog/my-first-trip/</code>。</p>
+<p>建议文件名用英文小写加连字符，例如 <code>learn-astro.md</code>。</p>
+<h2 id="how-to-write-posts--第二步填写文章信息frontmatter">第二步：填写文章信息（frontmatter）</h2>
+<p>在文件最上方，用两行 <code>---</code> 包起来一段配置：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="md"><code><span class="line"><span style="color:#005CC5;--shiki-light-font-weight:bold;--shiki-dark:#79B8FF;--shiki-dark-font-weight:bold">---</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">title: 文章标题</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">description: 一句话简介，会显示在列表和搜索结果里</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">pubDate: 2026-08-10</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">category: 教程</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">tags: ['标签一', '标签二']</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">cover: /my-cover.png</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">pinned: false</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-light-font-weight:bold;--shiki-dark:#79B8FF;--shiki-dark-font-weight:bold">---</span></span></code></pre>
+<p>字段说明：</p>
+<ul>
+<li><strong>title</strong>（必填）：文章标题</li>
+<li><strong>description</strong>（必填）：简介</li>
+<li><strong>pubDate</strong>（必填）：发布日期</li>
+<li><strong>updatedDate</strong>（可选）：更新日期</li>
+<li><strong>tags</strong>（可选）：标签数组</li>
+<li><strong>category</strong>（可选）：分类，一篇文章只归一类，会出现在 <code>/categories</code> 分类页里；不填的话统一归到「未分类」</li>
+<li><strong>cover</strong>（可选）：封面图路径，会显示在列表卡片左侧；<strong>不填就不显示封面区</strong>，正文占满整张卡，所以不强制每篇都配图</li>
+<li><strong>pinned</strong>（可选）：设为 <code>true</code> 时置顶，会排在首页和列表页最前面，并带一个「置顶」角标</li>
+<li><strong>featured</strong>（可选）：设为 <code>true</code> 时会被侧栏「作者精选」widget 收录；这是唯一的收录方式——没有任何一篇文章标记 <code>featured</code> 时，这个 widget 不会显示</li>
+<li><strong>draft</strong>（可选）：设为 <code>true</code> 时是草稿，不会发布</li>
+</ul>
+<h2 id="how-to-write-posts--第三步写正文">第三步：写正文</h2>
+<p><code>---</code> 下面就是正文，直接用 Markdown 写即可。保存后，本地运行 <code>npm run dev</code> 就能实时预览。</p>
+<p>写完推送到 GitHub，Cloudflare 会自动重新构建并上线，几十秒后就能看到更新。</p></div>
+        <section class="article-share is-inline" aria-label="分享本文"><p class="share-title">分享本文</p><button class="share-btn" type="button" data-mock>复制链接</button><p class="share-status">把链接发给朋友</p></section>
+        <section class="mock-comments" aria-label="评论">评论区（现状不变）</section>
+        <section class="related"><h2 class="related-title">相关内容</h2><ul class="related-list"><li><a href="/blog/gvm-go-version-manager/"><span class="r-title">用 GVM 管理多版本 Go：安装、切换与那些坑</span><span class="r-desc">从依赖环境到日常命令，把 GVM 讲清楚——包括 Go 1.5 之后的 bootstrap 链条为什么存在、-B 参数在什么时候能救命，以及哪些场景其实不该用它。</span></a></li><li><a href="/blog/tmux-guide/"><span class="r-title">tmux 实用指南：会话、窗口与窗格</span><span class="r-desc">从 server / session / window / pane 四层模型入手，把常用命令串成一条线——顺带纠正几个流传很广的错误快捷键，以及「窗口被压小」的根因和三种解法。</span></a></li></ul></section>
+        <nav class="post-nav" aria-label="上一篇与下一篇"><a class="nav-card" href="/blog/deploy-on-cloudflare/" rel="prev"><span class="nav-label">← 上一篇</span><span class="nav-title">把博客部署到 Cloudflare Pages</span></a><a class="nav-card is-next" href="/blog/hello-world/" rel="next"><span class="nav-label">下一篇 →</span><span class="nav-title">你好，世界 —— 我的第一篇博客</span></a></nav>
+      </article>
+      <article class="article-body" data-slug="deploy-on-cloudflare" data-short="部署（无代码）" hidden>
+        <a href="#/blog/" class="back-link">← 返回文章列表</a>
+        <header class="article-header">
+          <a class="category" href="#/blog/" data-mock>部署</a>
+          <h1>把博客部署到 Cloudflare Pages</h1>
+          <div class="post-meta"><time datetime="2026-08-09T00:00:00.000Z">2026年8月9日</time><span class="read-time">· 约 1 分钟</span><span class="views" hidden>· <span class="views-num"></span> 次浏览</span><span class="post-tags"><a class="tag" href="#/blog/" data-mock>部署</a><a class="tag" href="#/blog/" data-mock>Cloudflare</a></span></div>
+          <!-- ★ 文首摘要：静态输出，不依赖 JavaScript -->
+          <section class="article-summary" aria-label="摘要"><p class="as-label">摘要</p><p class="as-text">GitHub 连接 Cloudflare Pages，推送即自动上线，全程免费。</p></section>
+        </header>
+        <div class="prose"><p>这个博客是纯静态站点，最适合部署在 Cloudflare Pages 上：全球 CDN、免费额度充足、推送代码自动上线。</p>
+<h2 id="deploy-on-cloudflare--核心思路">核心思路</h2>
+<p>把代码放到 GitHub，让 Cloudflare Pages 连接这个仓库。之后每次 <code>git push</code>，Cloudflare 都会自动运行 <code>npm run build</code> 并把 <code>dist/</code> 目录发布到全球节点。</p>
+<h2 id="deploy-on-cloudflare--构建配置">构建配置</h2>
+<p>在 Cloudflare Pages 里创建项目时，填这两项即可：</p>
+<ul>
+<li><strong>构建命令（Build command）</strong>：<code>npm run build</code></li>
+<li><strong>输出目录（Build output directory）</strong>：<code>dist</code></li>
+</ul>
+<p>框架预设选 <strong>Astro</strong> 会自动带出上面的配置。</p>
+<h2 id="deploy-on-cloudflare--上线之后">上线之后</h2>
+<p>第一次部署完成后，你会得到一个 <code>xxx.pages.dev</code> 的免费网址。记得把 <code>astro.config.mjs</code> 里的 <code>site</code> 改成这个地址，这样 RSS 和站点地图里的链接才正确。</p>
+<p>如果之后买了自己的域名，在 Pages 项目的 <strong>Custom domains</strong> 里绑定即可，Cloudflare 会自动配好 HTTPS 证书。</p></div>
+        <section class="article-share is-inline" aria-label="分享本文"><p class="share-title">分享本文</p><button class="share-btn" type="button" data-mock>复制链接</button><p class="share-status">把链接发给朋友</p></section>
+        <section class="mock-comments" aria-label="评论">评论区（现状不变）</section>
+        
+        <nav class="post-nav" aria-label="上一篇与下一篇"><div class="nav-card is-empty" aria-hidden="true"><span class="nav-label">← 上一篇</span><span class="nav-title">已是最新一篇</span></div><a class="nav-card is-next" href="/blog/how-to-write-posts/" rel="next"><span class="nav-label">下一篇 →</span><span class="nav-title">如何写一篇新文章</span></a></nav>
+      </article>
+    </div>
+    <div class="article-rail">
+      <section class="article-share is-rail" aria-label="分享本文">
+        <p class="share-title">分享本文</p>
+        <button class="share-btn" type="button" data-mock>复制链接</button>
+        <p class="share-status">把链接发给朋友</p>
+      </section>
+      <nav class="toc" aria-label="目录"><p class="toc-title">目录</p><ul id="toc-list"></ul></nav>
+    </div>
+  </div>
+</div></main>
+
+<!-- ★ 读屏播报：全页共用一个，复制成功 / 失败都从这里念出来 -->
+<p class="sr-only" id="copy-live" role="status" aria-live="polite"></p>
+
+<div class="phone-stage" id="phone-stage" hidden><iframe id="phone-frame" title="375px 窄屏预览"></iframe></div>
+
+<div class="proto-console" id="proto-console" hidden>
+  <div class="pc-panel" id="pc-panel" hidden>
+    <h2>原型控制台 · REQ-003</h2>
+    <div class="pc-sec"><h3>页面</h3><div class="pc-row" id="pc-routes"></div></div>
+    <div class="pc-sec"><h3>主题与屏宽</h3><div class="pc-row">
+      <button class="pc-btn" data-set="theme=light">亮色</button><button class="pc-btn" data-set="theme=dark">暗色</button>
+      <button class="pc-btn" id="pc-phone" aria-pressed="false">375px 窄屏预览</button></div></div>
+    <div class="pc-sec"><h3>点「复制」时</h3><div class="pc-row">
+      <button class="pc-btn" data-set="clip=real">写入本机剪贴板</button><button class="pc-btn" data-set="clip=ok">模拟成功</button><button class="pc-btn" data-set="clip=deny">模拟被浏览器拒绝</button></div>
+      <p class="pc-note">把复制到的内容粘贴到下面，会和这段代码的原文逐字比对：</p>
+      <textarea id="pc-paste" aria-label="粘贴核对" placeholder="先点某段代码的「复制」，再粘贴到这里"></textarea>
+      <p class="pc-note" id="pc-paste-result">还没有粘贴。</p></div>
+    <div class="pc-sec"><h3>浏览量（mock）</h3><div class="pc-row">
+      <button class="pc-btn" data-set="views=ok">拿到数字</button><button class="pc-btn" data-set="views=loading">一直没返回</button><button class="pc-btn" data-set="views=fail">计数服务不可用</button><button class="pc-btn" data-set="views=none">评论功能关闭</button>
+      <button class="pc-btn" id="pc-reopen">再次打开本文（+1）</button></div>
+      <p class="pc-note">「拿到数字」会先模拟 0.9 秒的等待。后三种情况都应该什么也看不到。</p></div>
+    <div class="pc-sec"><h3>JavaScript</h3><div class="pc-row">
+      <button class="pc-btn" data-set="js=on">开启</button><button class="pc-btn" data-set="js=off">模拟关闭</button></div></div>
+    <div class="pc-sec"><h3>待定项（第一个是推荐）</h3>
+      <div class="pc-row"><button class="pc-btn" data-set="place=float">复制：首行让位</button><button class="pc-btn" data-set="place=bar">复制：独占顶行</button></div>
+      <div class="pc-row" style="margin-top:6px"><button class="pc-btn" data-set="tags=own">标签另起一行</button><button class="pc-btn" data-set="tags=inline">标签同一行</button></div>
+      <div class="pc-row" style="margin-top:6px"><button class="pc-btn" data-set="summary=card">摘要：浅底卡</button><button class="pc-btn" data-set="summary=lead">摘要：无框引导段</button></div></div>
+    <div class="pc-sec"><h3>验收映射（16 条，与需求顺序一致）</h3><ol class="pc-acc" id="pc-acc"></ol></div>
+    <div class="pc-sec"><h3>模拟日志</h3><pre class="pc-log" id="pc-log"></pre></div>
+  </div>
+  <button class="pc-toggle" id="pc-toggle" type="button" aria-expanded="false" aria-controls="pc-panel">原型控制台</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var DEFAULTS = { theme: 'light', clip: 'real', views: 'ok', js: 'on', place: 'float', tags: 'own', summary: 'card' };
+  var state = Object.assign({}, DEFAULTS);
+  var articles = $$('article[data-slug]');
+  var route = '/blog/tmux-guide/';
+  /* 编的数字，只为看效果 */
+  var counts = { 'tmux-guide': 128, 'gvm-go-version-manager': 96, 'pocket-tools': 1286, 'hello-world': 9, 'how-to-write-posts': 34, 'deploy-on-cloudflare': 57 };
+  var frame = false;
+  var viewsTimer = 0;
+  var lastCopied = null;
+
+  function log(t) { var el = $('#pc-log'); el.textContent = new Date().toTimeString().slice(0, 8) + ' ' + t + '\n' + el.textContent; }
+  function current() { return articles.filter(function (a) { return !a.hidden; })[0]; }
+
+  /* ---------- ★ 代码一键复制 ---------- */
+  var RESET_MS = 2600; /* 与文章分享的复位时长一致 */
+  var TEXT = { idle: '复制', success: '已复制', error: '重试' };
+  var HINT = '复制失败，请手动选中上面的代码复制';
+  var ICONS = '<svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>' +
+    '<svg class="i-done" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>' +
+    '<svg class="i-retry" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"></path><path d="M20 5v6h-6"></path></svg>';
+
+  function say(t) { var el = $('#copy-live'); el.textContent = ''; setTimeout(function () { el.textContent = t; }, 30); }
+
+  function writeClipboard(text) {
+    if (state.clip === 'ok') return Promise.resolve();
+    if (state.clip === 'deny') return Promise.reject(new Error('mock: NotAllowedError'));
+    try { return navigator.clipboard.writeText(text); } catch (e) { return Promise.reject(e); }
+  }
+
+  function mountCopy(article) {
+    $$('.prose pre', article).forEach(function (pre, i) {
+      var code = $('code', pre);
+      var n = i + 1;
+      var timer = 0;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'code-copy';
+      btn.innerHTML = ICONS;
+      /* 文字直接放文本节点，不包 span：暗色下 .astro-code span 会被强制改色 */
+      var label = document.createTextNode('');
+      btn.appendChild(label);
+      function set(s) {
+        btn.dataset.copyState = s;
+        label.data = TEXT[s];
+        btn.setAttribute('aria-label', { idle: '复制第 ' + n + ' 段代码', success: '已复制第 ' + n + ' 段代码', error: '重试，复制第 ' + n + ' 段代码' }[s]);
+      }
+      function hint(on) {
+        var old = pre.nextElementSibling;
+        if (old && old.classList.contains('code-copy-hint')) old.remove();
+        if (!on) return;
+        var p = document.createElement('p');
+        p.className = 'code-copy-hint';
+        p.textContent = HINT;
+        pre.after(p);
+      }
+      btn.addEventListener('click', function () {
+        clearTimeout(timer);
+        var text = code.textContent; /* 只取 code，不含按钮文字 */
+        lastCopied = { text: text, n: n, slug: article.dataset.slug };
+        writeClipboard(text).then(function () {
+          set('success'); hint(false); say('第 ' + n + ' 段代码已复制');
+          timer = setTimeout(function () { set('idle'); }, RESET_MS);
+          log('复制成功：第 ' + n + ' 段，' + text.length + ' 字');
+        }, function (e) {
+          /* 失败不自动复位：提示留着，再点就是重试；顺手把这段代码选中 */
+          set('error'); hint(true); say(HINT);
+          var sel = getSelection(); sel.removeAllRanges(); sel.selectAllChildren(code);
+          log('复制失败：第 ' + n + ' 段（' + (e && e.message || e) + '）');
+        });
+      });
+      set('idle');
+      pre.insertBefore(btn, pre.firstChild);
+    });
+  }
+  function unmountCopy() { $$('.code-copy, .code-copy-hint').forEach(function (el) { el.remove(); }); }
+
+  /* ---------- ★ 浏览量（mock） ---------- */
+  function openArticle(article) {
+    clearTimeout(viewsTimer);
+    var slot = $('.views', article);
+    slot.hidden = true;
+    if (state.js === 'off' || state.views === 'none') return;
+    if (state.views === 'loading') { log('浏览量：请求中，页面上不显示'); return; }
+    if (state.views === 'fail') { log('浏览量：服务不可用，整段不显示'); return; }
+    viewsTimer = setTimeout(function () {
+      var n = counts[article.dataset.slug] += 1;
+      $('.views-num', slot).textContent = String(n);
+      slot.hidden = false;
+      log('浏览量：' + n);
+    }, 900);
+  }
+
+  /* ---------- 评论区现状：滚到附近才加载（本件不改，只用来核对） ---------- */
+  var commentsIO = null;
+  function watchComments(article) {
+    if (commentsIO) commentsIO.disconnect();
+    var box = $('.mock-comments', article);
+    box.dataset.loaded = 'false';
+    box.textContent = '评论区（现状不变）：还没加载，滚到附近才加载';
+    commentsIO = new IntersectionObserver(function (es) {
+      if (!es.some(function (e) { return e.isIntersecting; })) return;
+      commentsIO.disconnect();
+      box.dataset.loaded = 'true';
+      box.textContent = '评论区（现状不变）：已加载（mock）';
+      log('评论区：滚到附近，开始加载');
+    }, { rootMargin: '400px' });
+    commentsIO.observe(box);
+  }
+
+  function buildToc(article) {
+    $('#toc-list').innerHTML = '';
+    $$('.prose h2, .prose h3', article).forEach(function (h) {
+      var li = document.createElement('li');
+      var a = document.createElement('a');
+      li.className = 'depth-' + h.tagName.slice(1);
+      a.href = '#' + h.id; a.textContent = h.textContent;
+      li.appendChild(a); $('#toc-list').appendChild(li);
+    });
+  }
+
+  /* ---------- 路由与状态：都写在 hash 里，链接可以直接发给别人 ---------- */
+  function hashFor(r) {
+    var q = Object.keys(DEFAULTS).filter(function (k) { return state[k] !== DEFAULTS[k]; }).map(function (k) { return k + '=' + state[k]; });
+    return '#' + r + (q.length ? '?' + q.join('&') : '');
+  }
+  function render(top) {
+    root.dataset.theme = state.theme;
+    root.dataset.copyPlace = state.place;
+    root.dataset.tagsRow = state.tags;
+    root.dataset.summary = state.summary;
+    var slug = (/^\/blog\/([^/]+)\/$/.exec(route) || [])[1];
+    var art = articles.filter(function (a) { return a.dataset.slug === slug; })[0];
+    $('#view-list').hidden = !!art;
+    $('#view-article').hidden = !art;
+    articles.forEach(function (a) { a.hidden = a !== art; });
+    unmountCopy();
+    if (art) {
+      if (state.js === 'on') mountCopy(art);
+      buildToc(art); watchComments(art); openArticle(art);
+    }
+    $$('[data-set]').forEach(function (b) { var kv = b.dataset.set.split('='); b.setAttribute('aria-pressed', String(state[kv[0]] === kv[1])); });
+    $$('[data-route]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.route === route)); });
+    if (!$('#phone-stage').hidden) syncPhone();
+    if (top) window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+  function go(r, patch) {
+    Object.assign(state, patch || {});
+    var top = r !== route; route = r;
+    try { history.replaceState(null, '', hashFor(r) + (frame ? (hashFor(r).indexOf('?') < 0 ? '?' : '&') + 'frame=1' : '')); } catch (e) { /* 某些预览环境不许改地址 */ }
+    render(top);
+  }
+  function readHash() {
+    var h = location.hash.slice(1);
+    if (h.charAt(0) !== '/') return false;
+    var parts = h.split('?');
+    route = parts[0];
+    state = Object.assign({}, DEFAULTS);
+    (parts[1] || '').split('&').forEach(function (kv) {
+      var p = kv.split('=');
+      if (p[0] === 'frame') { frame = true; root.dataset.frame = '1'; } else if (p[0] in DEFAULTS) state[p[0]] = p[1];
+    });
+    return true;
+  }
+  window.addEventListener('hashchange', function () { if (readHash()) render(true); });
+
+  /* 原型里的链接：文章之间能跳，其余一律不跳、不发请求 */
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href], [data-mock]');
+    if (!a) return;
+    e.preventDefault();
+    var href = a.getAttribute('href') || '';
+    var m = /^#?(\/blog\/(?:[^/]+\/)?)$/.exec(href);
+    if (a.hasAttribute('data-mock')) { log('原型里不可点：' + a.textContent.trim()); return; }
+    if (m) { go(m[1]); return; }
+    if (href.charAt(0) === '#') { var t = document.getElementById(href.slice(1)); if (t) t.scrollIntoView(); return; }
+    log('原型里不跳转：' + href);
+  });
+
+  /* ---------- 控制台 ---------- */
+  function syncPhone() { $('#phone-frame').src = location.href.split('#')[0] + hashFor(route) + (hashFor(route).indexOf('?') < 0 ? '?' : '&') + 'frame=1'; }
+  function phone(on) { $('#phone-stage').hidden = !on; $('#pc-phone').setAttribute('aria-pressed', String(on)); if (on) syncPhone(); else $('#phone-frame').removeAttribute('src'); }
+  function panel(on) { $('#pc-panel').hidden = !on; $('#pc-toggle').setAttribute('aria-expanded', String(on)); $('#pc-toggle').textContent = on ? '收起控制台' : '原型控制台'; }
+  var T = '/blog/tmux-guide/', G = '/blog/gvm-go-version-manager/';
+  function block(n) { var p = $$('.prose pre', current())[n - 1]; p.scrollIntoView({ block: 'center' }); return $('.code-copy', p); }
+  var ACC = [
+    ['每段代码都有入口，数量一致；行内代码没有（tmux 15 段、GVM 9 段）', function () { go(G, { js: 'on' }); block(1); log('当前文章：代码 ' + $$('.prose pre', current()).length + ' 段，复制入口 ' + $$('.code-copy', current()).length + ' 个'); }],
+    ['粘贴后与原文逐字一致', function () { go(T, { js: 'on', clip: 'real' }); block(15).click(); $('#pc-paste').focus(); }],
+    ['成功反馈清晰可见，随后恢复，可再次复制', function () { go(T, { js: 'on', clip: 'ok' }); block(2).click(); }],
+    ['被拒绝时提示可以手动选中复制', function () { go(T, { js: 'on', clip: 'deny' }); block(2).click(); }],
+    ['触屏不用悬停就能点；键盘可到达、有焦点环、Enter 触发', function () { go(T, { js: 'on' }); block(2).focus({ focusVisible: true }); }],
+    ['入口不遮挡代码，长命令换行也不遮挡（GVM 第 2 段）', function () { go(G, { js: 'on' }); block(2); phone(true); }],
+    ['标题附近看到「N 次浏览」', function () { go(T, { js: 'on', views: 'ok' }); scrollTo(0, 0); }],
+    ['重新打开，数字比上次大', function () { go(route.indexOf('/blog/') === 0 && current() ? route : T, { js: 'on', views: 'ok' }); scrollTo(0, 0); }],
+    ['不同文章各自独立', function () { go(route === G ? T : G, { js: 'on', views: 'ok' }); }],
+    ['计数服务不可用：没有字样、横线或报错', function () { go(T, { js: 'on', views: 'fail' }); scrollTo(0, 0); }],
+    ['评论功能关闭：不显示浏览量', function () { go(T, { js: 'on', views: 'none' }); scrollTo(0, 0); }],
+    ['不滚动到评论区就不加载评论', function () { go(T, { js: 'on' }); scrollTo(0, 0); setTimeout(function () { log('评论区已加载？' + $('.mock-comments', current()).dataset.loaded); }, 300); }],
+    ['摘要在正文前，文字与列表一致', function () { go('/blog/'); }],
+    ['关闭 JavaScript：摘要还在，没有复制按钮', function () { go(T, { js: 'off' }); scrollTo(0, 0); }],
+    ['明暗主题、375px 与桌面都清晰不溢出', function () { go(T, { js: 'on', theme: state.theme === 'dark' ? 'light' : 'dark' }); phone(true); }],
+    ['没有新的第三方域名请求（设计不引入任何外部资源，原型本身零请求）', null]
+  ];
+  ACC.forEach(function (it) {
+    var li = document.createElement('li'); li.textContent = it[0] + ' ';
+    if (it[1]) { var b = document.createElement('button'); b.className = 'pc-btn'; b.type = 'button'; b.textContent = '演练'; b.addEventListener('click', function () { phone(false); it[1](); }); li.appendChild(b); }
+    $('#pc-acc').appendChild(li);
+  });
+  [['/blog/', '文章列表']].concat(articles.map(function (a) { return ['/blog/' + a.dataset.slug + '/', a.dataset.short]; })).forEach(function (r) {
+    var b = document.createElement('button'); b.className = 'pc-btn'; b.type = 'button'; b.dataset.route = r[0]; b.textContent = r[1];
+    b.addEventListener('click', function () { go(r[0]); }); $('#pc-routes').appendChild(b);
+  });
+  $$('[data-set]').forEach(function (b) { b.type = 'button'; b.addEventListener('click', function () { var kv = b.dataset.set.split('='); var p = {}; p[kv[0]] = kv[1]; go(route, p); }); });
+  $('#pc-toggle').addEventListener('click', function () { panel($('#pc-panel').hidden); });
+  $('#pc-phone').addEventListener('click', function () { phone($('#phone-stage').hidden); });
+  $('#pc-reopen').addEventListener('click', function () { if (current()) { go(route, { js: 'on', views: 'ok' }); scrollTo(0, 0); } });
+  $('#phone-stage').addEventListener('click', function (e) { if (e.target === this) phone(false); });
+  $('#pc-paste').addEventListener('input', function () {
+    var out = $('#pc-paste-result');
+    if (!lastCopied) { out.textContent = '先点某段代码的「复制」。'; return; }
+    var same = this.value === lastCopied.text;
+    out.textContent = (same ? '一致：' : '不一致：') + '第 ' + lastCopied.n + ' 段，原文 ' + lastCopied.text.length + ' 字，粘贴 ' + this.value.length + ' 字。';
+  });
+
+  readHash();
+  $('#proto-console').hidden = false;
+  render(false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+---
+// 文章浏览量（REQ-003 · SPEC-3 §3.2）。
+// 占位元素初始为空，拿到数字后由脚本写入；拿不到就一直空着，页面上什么都不多出来。
+// 评论关闭或换成别的评论服务时没有计数接口，占位元素和脚本都不输出。
+import { COMMENTS } from '../consts';
+import { normalizeCommentPath } from '../lib/comments';
+import { viewsEndpoint } from '../lib/page-views';
+
+const endpoint = viewsEndpoint(COMMENTS);
+// 与评论用同一个键，取构建期的规范路径：带不带尾斜杠打开都算同一篇（理由见 src/lib/comments.ts）
+const path = normalizeCommentPath(Astro.url.pathname);
+---
+
+{endpoint && (
+  <span
+    class="views"
+    data-views-endpoint={endpoint}
+    data-views-path={path}
+    data-views-host={Astro.site?.hostname}
+  ></span>
+  <script>
+    import { fetchViewCount, formatViews, shouldCountViews } from '../lib/page-views';
+
+    const el = document.querySelector<HTMLElement>('[data-views-endpoint]');
+    if (el) {
+      const { viewsEndpoint = '', viewsPath = '', viewsHost = '' } = el.dataset;
+      // 本机和 *.pages.dev 上不计数、不显示，免得把真实数字刷高
+      if (shouldCountViews(window.location.hostname, viewsHost)) {
+        fetchViewCount({ endpoint: viewsEndpoint, path: viewsPath, title: document.title }).then((n) => {
+          if (n !== null) el.textContent = formatViews(n);
+        });
+      }
+    }
+  </script>
+)}
+
+<style>
+  /* 数字晚于页面出现。先占好宽度（放得下 6 位数）和行高，
+     窄屏上才不会因为多出这几个字而换行，把下面的内容往下推 */
+  .views {
+    min-width: 7.5em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .views:empty::before {
+    content: '\200b';
+  }
+  /* 写入数字的那一刻才开始淡入 */
+  .views:not(:empty) {
+    animation: views-in var(--dur) var(--ease);
+  }
+  @keyframes views-in {
+    from {
+      opacity: 0;
+    }
+  }
+</style>
