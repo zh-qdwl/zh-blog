@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CANVAS_BLEED } from '../scripts/selection-flower.js';
 
 const CANVAS_SELECTOR = '.prose.has-flower-canvas > .flower-canvas';
 
@@ -33,5 +34,23 @@ describe('选区开花画布的定位（ISSUE-007）', () => {
 
   it('没有单独的 .flower-canvas 规则（权重不够，会被 > * 盖掉）', () => {
     expect(rules.filter((r) => r.selectors.includes('.flower-canvas'))).toEqual([]);
+  });
+});
+
+// ISSUE-008 I4 守卫：花会伸出正文四边，画布必须比正文大一圈，贴边的花才不会被裁。
+describe('选区开花画布的外扩（ISSUE-008）', () => {
+  it('上下至少 48px：茎最长 34 加花瓣最远 13.5，合 47.5', () => {
+    expect(CANVAS_BLEED.y).toBeGreaterThanOrEqual(48);
+  });
+
+  it('左右 31–33px：再小会裁花，再大会在窄屏撑出横向滚动条（正文离屏幕边只有 33px）', () => {
+    expect(CANVAS_BLEED.x).toBeGreaterThanOrEqual(31);
+    expect(CANVAS_BLEED.x).toBeLessThanOrEqual(33);
+  });
+
+  it('画布的偏移只由脚本按外扩量设，base.css 不再写 left / top', () => {
+    const rules = parseRules(readFileSync(join(import.meta.dirname, 'base.css'), 'utf-8'));
+    const rule = rules.find((r) => r.selectors.includes(CANVAS_SELECTOR));
+    expect(rule!.body).not.toMatch(/(?:^|[;\s])(?:left|top|inset)\s*:/);
   });
 });

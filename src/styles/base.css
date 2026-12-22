@@ -306,7 +306,8 @@ a.tag:hover {
   font-size: 1.02rem;
 }
 
-/* 选区开花的画布：铺满正文，压在文字下面。
+/* 选区开花的画布：盖住正文并往外多一圈，压在文字下面。
+   大小和偏移由 selection-flower.js 按 CANVAS_BLEED 设，这里不写 left / top。
    .prose 需要 position: relative 才能给 canvas 定位。
    画布也是 .prose 的直接子元素，选择器必须写全、权重压过下面的 `> *`，
    否则 absolute 被盖成 relative，画布会占掉和正文等高的一段空白（ISSUE-007）。 */
@@ -320,8 +321,6 @@ a.tag:hover {
 }
 .prose.has-flower-canvas > .flower-canvas {
   position: absolute;
-  left: 0;
-  top: 0;
   z-index: 0;
   pointer-events: none;
   user-select: none;

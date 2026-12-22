@@ -17,6 +17,16 @@
 const COLOURS = ['#f21b3f', '#ffb35b', '#f4d64c', '#9bc9ec', '#a47bdf', '#f1afd0', '#fff7db'];
 const CENTRES = ['#f6d65d', '#f8b54c', '#f5b4c8'];
 
+/**
+ * 画布比正文四周各多出多少（px）。花会伸出选中的字，贴着正文边缘时就伸到正文外面，
+ * 画布和正文一样大的话这部分没有地方画，会被裁掉。
+ * - y：茎最长 34 加花瓣最远 13.5，合 47.5。
+ * - x：花最远伸出字中心 32.4，字中心离正文边缘至少 2。不能超过 33：
+ *   窄屏下正文离屏幕边只有 33，再大就会撑出横向滚动条。
+ * 画布的宽高、偏移、坐标原点、清除范围都从这里算，不要另写数字。
+ */
+export const CANVAS_BLEED = { x: 32, y: 48 };
+
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** 线性同余风格的伪随机：同一个 seed 永远得到同一串数 */
@@ -50,7 +60,7 @@ export function mountSelectionFlower(article) {
   // 触屏没有"拖选"这个动作，长按是系统菜单，直接不启用
   if (win.matchMedia('(hover: none)').matches) return null;
 
-  // 画布铺满整个 .prose，盖在文字下面（z-index 0，文字 z-index 1）
+  // 画布盖住整个 .prose 再往外多一圈，压在文字下面（z-index 0，文字 z-index 1）
   const canvas = doc.createElement('canvas');
   canvas.className = 'flower-canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -92,12 +102,27 @@ export function mountSelectionFlower(article) {
     width = w;
     height = h;
     dpr = Math.min(2, win.devicePixelRatio || 1);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    canvas.style.width = width + 'px';
-    canvas.style.height = height + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const fullWidth = width + CANVAS_BLEED.x * 2;
+    const fullHeight = height + CANVAS_BLEED.y * 2;
+    canvas.width = Math.round(fullWidth * dpr);
+    canvas.height = Math.round(fullHeight * dpr);
+    canvas.style.width = fullWidth + 'px';
+    canvas.style.height = fullHeight + 'px';
+    canvas.style.left = -CANVAS_BLEED.x + 'px';
+    canvas.style.top = -CANVAS_BLEED.y + 'px';
+    // 坐标原点仍是正文左上角，花的位置照正文坐标算，不用管外扩
+    ctx.setTransform(dpr, 0, 0, dpr, CANVAS_BLEED.x * dpr, CANVAS_BLEED.y * dpr);
     paint(win.performance.now());
+  }
+
+  /** 清整张画布，包括正文外的一圈，否则松手后边上会留残花 */
+  function clear() {
+    ctx.clearRect(
+      -CANVAS_BLEED.x,
+      -CANVAS_BLEED.y,
+      width + CANVAS_BLEED.x * 2,
+      height + CANVAS_BLEED.y * 2
+    );
   }
 
   function currentRange() {
@@ -206,7 +231,7 @@ export function mountSelectionFlower(article) {
 
   function paint(now = 0) {
     if (dead) return;
-    ctx.clearRect(0, 0, width, height);
+    clear();
     for (const p of plants.values()) draw(p, now);
   }
 
@@ -420,7 +445,7 @@ export function mountSelectionFlower(article) {
       ro.disconnect();
       io?.disconnect();
       plants.clear();
-      ctx.clearRect(0, 0, width, height);
+      clear();
       canvas.remove();
       article.classList.remove('has-flower-canvas');
     },
