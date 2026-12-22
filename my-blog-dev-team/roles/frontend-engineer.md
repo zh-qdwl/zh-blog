@@ -28,6 +28,8 @@ npm run dev       # 本地看页面 http://localhost:4321
 - Twikoo 评论样式在 `src/styles/comments.css` 的 `/* ===== Twikoo ===== */` 段：每条声明必须带 `!important`、每条选择器以 `.twikoo` 开头（类名来自 Twikoo 1.7.19 产物，`src/styles/comments-css.test.ts` 会拦）；改样式不动 Twikoo 版本号。
 - 文章表格由构建期 rehype 插件 `src/lib/table-wrap.ts`（注册在 `astro.config.mjs` 的 `markdown.rehypePlugins`）包一层 `.table-scroll`；≤640px 表格 `min-width: 520px` + `table-layout: fixed`，桌面仍 auto（`src/lib/table-wrap.test.ts` 有源扫描守卫）。
 - 有鼠标的设备上，文章正文会带 `has-flower-canvas`（选区开花），`base.css` 的 `.prose.has-flower-canvas > *` 给正文每个直接子元素设 `position: relative; z-index: 1`。直接子元素要用别的定位或层级，选择器权重必须压过它，否则样式被静默盖掉；画布因此写成 `.prose.has-flower-canvas > .flower-canvas`，别改短（`src/styles/flower-canvas.test.ts` 会拦）。触屏没有这个类，要用鼠标环境验。
+- 开花画布比正文大一圈，宽高、偏移、坐标原点、清除范围都从 `src/scripts/selection-flower.js` 的 `CANVAS_BLEED` 算，别在 CSS 里写 `left` / `top`。左右不能超过 33px，否则窄屏出横向滚动条（`src/styles/flower-canvas.test.ts` 会拦）。
+- 改悬浮按钮（`FloatingActions.astro`）的位置、大小或进度环时，要同步改 `base.css` 里 800px 及以下 `.code-copy` 的 `margin-right`：它按悬浮按钮占的宽度算，对不上就会盖住「复制」。单测只守这条规则的数值，发现不了悬浮按钮变了。
 - 脚本往代码块里插元素时，文字别包 `<span>`（暗色主题对 `.astro-code span` 的颜色带 `!important`，会盖掉你的颜色），也别拿 `<pre>` 当定位参照（触屏上是 `static`，鼠标设备上是 `relative`）。
 - 浏览量只在域名等于 `astro.config.mjs` 的 `site` 时请求和显示，本机看不到是正常的；要在本机看效果，照 `docs/specs/SPEC-3-article-page-extras.md` §5「怎么测才不碰线上数据」。占位元素别用 `id="twikoo_visitors"`，评论组件会找这个 id 再计一次。
 - `transition` 里别写裸时长、`border-radius` 里别写裸 px（`50%` / `inherit` / `0` / `var(--radius-*)` 除外，`src/styles/tokens-usage.test.ts` 会拦；`prefers-reduced-motion` 块与 `src/vendor/` 不扫）。
