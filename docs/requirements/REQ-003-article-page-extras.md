@@ -1,7 +1,7 @@
 ---
 id: REQ-003
 title: 文章页小件：代码一键复制、浏览量显示、文首摘要
-status: draft
+status: closed
 owner: zhanghao
 涉及: [my-blog]
 负责人: zhanghao
