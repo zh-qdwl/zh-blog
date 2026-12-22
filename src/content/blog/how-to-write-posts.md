@@ -34,7 +34,7 @@ pinned: false
 字段说明：
 
 - **title**（必填）：文章标题
-- **description**（必填）：简介
+- **description**（必填）：简介，也会作为「摘要」显示在文章开头
 - **pubDate**（必填）：发布日期
 - **updatedDate**（可选）：更新日期
 - **tags**（可选）：标签数组
