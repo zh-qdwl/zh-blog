@@ -29,7 +29,7 @@ src/
 ├── lib/                # 数据层：读取/排序/分组文章供页面和搜索索引复用，
                         # 也含 contrast.ts（配色对比度计算）、comments.ts
                         #（评论线路径归一化 + 评论配置必填字段校验）这类纯函数
-├── scripts/            # 客户端交互小脚本（卡片光晕、加载点、划词小花）
+├── scripts/            # 客户端交互小脚本（卡片光晕、加载点、划词小花、代码复制）
 ├── vendor/             # 第三方引擎（kurocat 桌宠，含 LICENSE）
 ├── pages/              # 路由页面，见下方「页面路由」
 └── styles/             # tokens（配色变量）/ base（重置与排版）/ layout（网格与断点）
@@ -77,6 +77,8 @@ astro.config.mjs      # 站点地址 site、集成配置
 
 文章页的评论区默认懒加载（滚到附近才拉三方脚本），由 `COMMENTS.lazyOnPosts`
 控制；留言页始终立即加载。
+
+文章的浏览量也由 Twikoo 提供，换成别的档就不显示，见下方「文章页的摘要、浏览量与代码复制」。
 
 ## 换首页的整屏底图
 
@@ -132,6 +134,18 @@ Markdown 表格照常写：构建时 rehype 插件 `src/lib/table-wrap.ts` 会�
 
 - **站点一览**：首页运行时间条下方有「站点一览」四格卡——已发布文章 / 累计字数 / 近 30 天更新 / 最近更新，全部在构建期从已发布文章自动算出（字数是去掉空白后的字符数，显示「约 N 字」；最近更新取每篇 `updatedDate ?? pubDate` 的最大值；近 30 天含今天）。增删文章后自动更新，无需手动维护。
 - **网站动态**（`/activity/`）：按年 → 月倒序的时间线，页脚有入口。新增一条动态 = 在 `src/content/activity/` 新建一个 `.md`（建议文件名 `YYYY-MM-DD-slug.md`），frontmatter 写 `date`（必填，`YYYY-MM-DD`）、`title`（必填）、`description`（可选）、`draft: true` 则不展示；正文不参与渲染。目录为空时页面显示空态。现有 6 条初始动态用站主手记口吻（2026-12-18 负责人定稿）。
+
+## 文章页的摘要、浏览量与代码复制
+
+三样都是自动的，写文章时不用多做任何事。
+
+- **摘要**：显示在标题信息下方、正文之前，内容就是文章 frontmatter 的 `description`，与文章列表里的是同一段，不截断。
+- **浏览量**：标题信息行「约 N 分钟」后面显示「· N 次浏览」，打开文章就有，不用滚到评论区。每打开一次加一，不按人去重。
+  - **本机看不到浏览量是正常的**。只有访问的域名与 `astro.config.mjs` 的 `site` 一致时才计数和显示；`npm run dev`、`npm run preview` 和 `*.pages.dev` 地址都不计数、不显示，免得把真实数字刷高。换域名时 `site` 要一起改，否则线上也看不到。
+  - 数字来自自建的 Twikoo 评论服务。`COMMENTS.provider` 不是 `'twikoo'`，或 `envId` 不是 http(s) 网址时，没有浏览量。
+  - 服务异常或 5 秒内没有返回时，什么都不显示，也不报错。
+- **代码复制**：正文里每段代码右上角有「复制」按钮，行内代码没有。成功后显示「已复制」，约 2.6 秒后恢复；浏览器拒绝写剪贴板时按钮变「重试」，代码块下方出现提示，并自动选中这段代码，方便手动复制。关闭 JavaScript 时没有按钮。
+- 代码在哪：摘要在 `src/pages/blog/[...slug].astro`；浏览量在 `src/components/ArticleViews.astro` 与 `src/lib/page-views.ts`；代码复制在 `src/scripts/code-copy.ts` 与 `src/lib/code-copy.ts`，样式是 `src/styles/base.css` 的 `.code-copy`。
 
 ## 文章分享
 

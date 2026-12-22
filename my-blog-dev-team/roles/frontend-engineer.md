@@ -8,6 +8,7 @@
 - 站点级配置集中在 `src/consts.ts`（标题、导航、社交、`COMMENTS`、Hero 的 `HERO_IMAGE` / `HERO_TONE` / `HERO_FOCUS` / `HERO_TAGLINES`）。
 - 文章是 `src/content/blog/*.md`，字段定义 `src/content.config.ts`；网站动态是 `src/content/activity/*.md`（frontmatter `date` / `title` / `description` / `draft`，页面只读 frontmatter）。
 - 站点一览 / 网站动态 / 文章分享的纯函数在 `src/lib/site-stats.ts`、`activity-core.ts`、`article-share.ts`（分享三态文案、复位时长与 URL 拼接在 `article-share.ts`；分享组件是 `ArticleShare.astro`，`rail`（右栏目录上方分享卡）/ `inline`（≤1100 正文后横排条）两变体，用 `data-share-*` 钩子、无全局 id）。
+- 文章页小件：浏览量的判断与请求在 `src/lib/page-views.ts`，占位与脚本在 `ArticleViews.astro`；代码复制的文案与时长在 `src/lib/code-copy.ts`，插按钮在 `src/scripts/code-copy.ts`；文首摘要直接写在 `[...slug].astro`，取 frontmatter 的 `description`。
 - 样式只用 `tokens.css` 的令牌，不写裸色值（硬约束 HC-1）；`tokens.test.ts` / `contrast.test.ts` 会拦。圆角与过渡时长也走令牌：`--radius-xs` 4 / `--radius-sm` 8 / `--radius-md` 10 / `--radius` 12 / `--radius-card` 16 / `--radius-pill` 999px，`--dur-fast` 150ms / `--dur` 220ms / `--dur-slow` 320ms + `--ease`。
 
 ## 校验
@@ -27,6 +28,8 @@ npm run dev       # 本地看页面 http://localhost:4321
 - Twikoo 评论样式在 `src/styles/comments.css` 的 `/* ===== Twikoo ===== */` 段：每条声明必须带 `!important`、每条选择器以 `.twikoo` 开头（类名来自 Twikoo 1.7.19 产物，`src/styles/comments-css.test.ts` 会拦）；改样式不动 Twikoo 版本号。
 - 文章表格由构建期 rehype 插件 `src/lib/table-wrap.ts`（注册在 `astro.config.mjs` 的 `markdown.rehypePlugins`）包一层 `.table-scroll`；≤640px 表格 `min-width: 520px` + `table-layout: fixed`，桌面仍 auto（`src/lib/table-wrap.test.ts` 有源扫描守卫）。
 - 有鼠标的设备上，文章正文会带 `has-flower-canvas`（选区开花），`base.css` 的 `.prose.has-flower-canvas > *` 给正文每个直接子元素设 `position: relative; z-index: 1`。直接子元素要用别的定位或层级，选择器权重必须压过它，否则样式被静默盖掉；画布因此写成 `.prose.has-flower-canvas > .flower-canvas`，别改短（`src/styles/flower-canvas.test.ts` 会拦）。触屏没有这个类，要用鼠标环境验。
+- 脚本往代码块里插元素时，文字别包 `<span>`（暗色主题对 `.astro-code span` 的颜色带 `!important`，会盖掉你的颜色），也别拿 `<pre>` 当定位参照（触屏上是 `static`，鼠标设备上是 `relative`）。
+- 浏览量只在域名等于 `astro.config.mjs` 的 `site` 时请求和显示，本机看不到是正常的；要在本机看效果，照 `docs/specs/SPEC-3-article-page-extras.md` §5「怎么测才不碰线上数据」。占位元素别用 `id="twikoo_visitors"`，评论组件会找这个 id 再计一次。
 - `transition` 里别写裸时长、`border-radius` 里别写裸 px（`50%` / `inherit` / `0` / `var(--radius-*)` 除外，`src/styles/tokens-usage.test.ts` 会拦；`prefers-reduced-motion` 块与 `src/vendor/` 不扫）。
 - 全局 `:focus-visible` 会给聚焦元素加 `border-radius: var(--radius-xs)`；要保持其他圆角的元素（如 `.skip-link`）须在自己的 `:focus, :focus-visible` 规则里再声明 `border-radius`（权重压过全局；`tokens-usage.test.ts` 守着 skip-link）。
 - 改完记得刷新 `dist/` 里的东西不要入库（`.gitignore` 已忽略）。
