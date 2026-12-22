@@ -29,7 +29,7 @@
 
 **约束**：需求 / 原型 / 方案 / 测试 / issue 一律落在 `docs/` 六个目录；`dist/`、`node_modules/` 不进 git。
 
-**为什么是红线**：`dist/` 进库会和 Cloudflare Pages 的构建产物打架；流程文档散到别处就没有唯一真源。
+**为什么是红线**：`dist/` 进库会和 Cloudflare Workers Builds 的构建产物打架；流程文档散到别处就没有唯一真源。
 
 **怎么验**：
 - `git status` 里 `dist/` 不出现。
