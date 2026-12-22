@@ -1,7 +1,7 @@
 ---
 id: ISSUE-008
 title: 文章页上线后的四处收尾：复制按钮被遮、写作教程过时、部署方式写错、开花被裁切
-status: fixed
+status: verified
 owner: leader-my-blog-A班
 涉及: [my-blog]
 负责人: zhanghao
