@@ -21,8 +21,8 @@ export function viewsEndpoint(cfg: CommentsConfigLike): string | null {
 }
 
 /**
- * 只在正式域名上计数。线上只有一套评论服务，本机或 *.pages.dev 打开一次
- * 就会给真实数字加一，所以这些地址既不发请求也不显示。
+ * 只在正式域名上计数。线上只有一套评论服务，在正式域名以外的地址（包括本机）
+ * 打开一次就会给真实数字加一，所以这些地址既不发请求也不显示。
  */
 export function shouldCountViews(hostname: string, siteHostname: string): boolean {
   return siteHostname !== '' && hostname === siteHostname;

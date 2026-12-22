@@ -7,9 +7,9 @@
 
 ## ⚠️ 三件必须先知道的事
 
-1. **单仓、主线 `master`，推送即上线**：站点由 Cloudflare Pages 跟着 `master` 自动构建。**AI 永不 push `master`**，一切改动走 `docs/` · `fix/` · `refactor/` 分支 + PR，合并由负责人 zhanghao（`@zh-qdwl`）点。
+1. **单仓、主线 `master`，推送即上线**：站点由 Cloudflare Workers Builds 跟着 `master` 自动构建。**AI 永不 push `master`**，一切改动走 `docs/` · `fix/` · `refactor/` 分支 + PR，合并由负责人 zhanghao（`@zh-qdwl`）点。
 2. **颜色 / 间距 / 字号 / 圆角 / 时长只从 `src/styles/tokens.css` 的令牌取**，组件里不写裸色值、裸时长与裸圆角（明暗两套主题靠令牌整套切换，`tokens.test.ts` / `contrast.test.ts` / `tokens-usage.test.ts` 会拦）；流程文档只进 `docs/` 六个目录，`dist/` 不入库。
-3. **没有独立测试 / 预发环境**：`npm test`（Vitest 纯 TS 单测）+ `npm run build` + `npm run check`（`astro check` 类型检查）必须过；页面效果 `npm run dev` 本地看（http://localhost:4321）。合入 `master` 后 Cloudflare Pages 自动构建部署，生产地址 https://blog.zhgyx.dpdns.org/ 即线上验证地址，测试工程师在生产地址做线上复核（事后验收）。
+3. **没有独立测试 / 预发环境**：`npm test`（Vitest 纯 TS 单测）+ `npm run build` + `npm run check`（`astro check` 类型检查）必须过；页面效果 `npm run dev` 本地看（http://localhost:4321）。合入 `master` 后 Cloudflare Workers Builds 自动构建部署，生产地址 https://blog.zhgyx.dpdns.org/ 即线上验证地址，测试工程师在生产地址做线上复核（事后验收）。
 
 ## 去哪找
 

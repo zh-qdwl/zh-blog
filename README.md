@@ -1,6 +1,6 @@
 # ZH 的博客
 
-一个用 [Astro](https://astro.build) 搭建的简洁现代博客，部署在 Cloudflare Pages 上。
+一个用 [Astro](https://astro.build) 搭建的简洁现代博客，由 Cloudflare Workers Builds 自动构建部署。
 
 ## 本地开发
 
@@ -141,7 +141,7 @@ Markdown 表格照常写：构建时 rehype 插件 `src/lib/table-wrap.ts` 会�
 
 - **摘要**：显示在标题信息下方、正文之前，内容就是文章 frontmatter 的 `description`，与文章列表里的是同一段，不截断。
 - **浏览量**：标题信息行「约 N 分钟」后面显示「· N 次浏览」，打开文章就有，不用滚到评论区。每打开一次加一，不按人去重。
-  - **本机看不到浏览量是正常的**。只有访问的域名与 `astro.config.mjs` 的 `site` 一致时才计数和显示；`npm run dev`、`npm run preview` 和 `*.pages.dev` 地址都不计数、不显示，免得把真实数字刷高。换域名时 `site` 要一起改，否则线上也看不到。
+  - **本机看不到浏览量是正常的**。只有访问的域名与 `astro.config.mjs` 的 `site` 一致时才计数和显示；正式域名以外的地址（包括 `npm run dev`、`npm run preview`）都不计数、不显示，免得把真实数字刷高。换域名时 `site` 要一起改，否则线上也看不到。
   - 数字来自自建的 Twikoo 评论服务。`COMMENTS.provider` 不是 `'twikoo'`，或 `envId` 不是 http(s) 网址时，没有浏览量。
   - 服务异常或 5 秒内没有返回时，什么都不显示，也不报错。
 - **代码复制**：正文里每段代码右上角有「复制」按钮，行内代码没有。成功后显示「已复制」，约 2.6 秒后恢复；浏览器拒绝写剪贴板时按钮变「重试」，代码块下方出现提示，并自动选中这段代码，方便手动复制。关闭 JavaScript 时没有按钮。
@@ -158,6 +158,6 @@ Markdown 表格照常写：构建时 rehype 插件 `src/lib/table-wrap.ts` 会�
 
 ## 部署
 
-站点部署在 Cloudflare Pages：合入 `master` 后自动构建并发布，生产地址 <https://blog.zhgyx.dpdns.org/>（也是线上验证地址，合入后在这里复核页面）。
+站点由 Cloudflare Workers Builds 部署：合入 `master` 后自动构建并发布，生产地址 <https://blog.zhgyx.dpdns.org/>（也是线上验证地址，合入后在这里复核页面）。
 
-更多见随项目附带的《Cloudflare 部署教程》，或文章《把博客部署到 Cloudflare Pages》。
+文章《把博客部署到 Cloudflare Pages》讲的是另一种部署方式，与本站现在用的不同。

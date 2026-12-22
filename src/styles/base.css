@@ -306,7 +306,8 @@ a.tag:hover {
   font-size: 1.02rem;
 }
 
-/* 选区开花的画布：铺满正文，压在文字下面。
+/* 选区开花的画布：盖住正文并往外多一圈，压在文字下面。
+   大小和偏移由 selection-flower.js 按 CANVAS_BLEED 设，这里不写 left / top。
    .prose 需要 position: relative 才能给 canvas 定位。
    画布也是 .prose 的直接子元素，选择器必须写全、权重压过下面的 `> *`，
    否则 absolute 被盖成 relative，画布会占掉和正文等高的一段空白（ISSUE-007）。 */
@@ -320,8 +321,6 @@ a.tag:hover {
 }
 .prose.has-flower-canvas > .flower-canvas {
   position: absolute;
-  left: 0;
-  top: 0;
   z-index: 0;
   pointer-events: none;
   user-select: none;
@@ -400,6 +399,16 @@ a.tag:hover {
   user-select: none;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
     border-color var(--dur-fast) var(--ease);
+}
+/* 窄屏上往左挪 22px（-6px → 16px），和右下角的悬浮按钮横向错开：否则代码块滚到屏幕底部
+   附近时「复制」会被盖住一截，点到右边缘还会误触「返回顶部」。
+   16px 是按 FloatingActions.astro 算的：它的 right、按钮宽度，加进度环外扩的 5px，
+   就是悬浮按钮从屏幕右边占掉的宽度。改其中任何一个，这里要一起改。
+   800 不是全站断点，是重叠消失的宽度（约 780）取整。 */
+@media (max-width: 800px) {
+  .code-copy {
+    margin-right: 16px;
+  }
 }
 .code-copy:hover {
   color: var(--link);

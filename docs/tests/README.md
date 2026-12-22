@@ -18,7 +18,7 @@
 - `npm run build`（Astro 构建通过）
 - `npm run check`（`astro check` 类型检查，0 error）
 - `npm run dev` + 浏览器看改到的路由
-- 合入 `master` 后：Cloudflare Pages 自动构建部署，在生产地址 <https://blog.zhgyx.dpdns.org/> 做线上复核（事后验收）
+- 合入 `master` 后：Cloudflare Workers Builds 自动构建部署，在生产地址 <https://blog.zhgyx.dpdns.org/> 做线上复核（事后验收）
 - 环境字段：本机测试写「本机」；线上复核注明生产地址 `https://blog.zhgyx.dpdns.org/`
 
 模板：[`_TEMPLATE.md`](_TEMPLATE.md)。

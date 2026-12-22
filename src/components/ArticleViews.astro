@@ -24,7 +24,7 @@ const path = normalizeCommentPath(Astro.url.pathname);
     const el = document.querySelector<HTMLElement>('[data-views-endpoint]');
     if (el) {
       const { viewsEndpoint = '', viewsPath = '', viewsHost = '' } = el.dataset;
-      // 本机和 *.pages.dev 上不计数、不显示，免得把真实数字刷高
+      // 正式域名以外的地址（包括本机）不计数、不显示，免得把真实数字刷高
       if (shouldCountViews(window.location.hostname, viewsHost)) {
         fetchViewCount({ endpoint: viewsEndpoint, path: viewsPath, title: document.title }).then((n) => {
           if (n !== null) el.textContent = formatViews(n);
