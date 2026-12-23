@@ -1,7 +1,7 @@
 ---
 id: ISSUE-009
 title: 桌宠滚到页面底部会消失；文章和目录之间空白过大
-status: fixed
+status: verified
 owner: leader-my-blog-A班
 涉及: [my-blog]
 负责人: zhanghao
