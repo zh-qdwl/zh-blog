@@ -1,7 +1,7 @@
 ---
 id: REQ-005
 title: 重新设计友链页：简介看得全、头像有后备、换链一看就会
-status: draft
+status: closed
 owner: zhanghao
 涉及: [my-blog]
 负责人: zhanghao
