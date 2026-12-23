@@ -22,11 +22,14 @@ const places = await Promise.all(
         `「${name}」的照片 src/assets/about/${photo.file} 不存在：检查文件名和大小写，格式只能是 JPG / PNG / WebP`,
       );
     }
+    // quality 60：和默认的 80 放大对比看不出差别，文件小三成左右。
+    // sizes 要扣掉页面左右各 16px 的留白，否则手机会多下一档更大的图。
     const img = await getImage({
       src,
       width: 1440,
+      quality: 60,
       widths: [480, 720, 1080, 1440],
-      sizes: '(max-width: 760px) 100vw, 720px',
+      sizes: '(max-width: 760px) calc(100vw - 32px), 720px',
     });
     return { name, desc, photo, img };
   }),
