@@ -37,4 +37,6 @@ npm run dev       # 本地看页面 http://localhost:4321
 - `transition` 里别写裸时长、`border-radius` 里别写裸 px（`50%` / `inherit` / `0` / `var(--radius-*)` 除外，`src/styles/tokens-usage.test.ts` 会拦；`prefers-reduced-motion` 块与 `src/vendor/` 不扫）。
 - 全局 `:focus-visible` 会给聚焦元素加 `border-radius: var(--radius-xs)`；要保持其他圆角的元素（如 `.skip-link`）须在自己的 `:focus, :focus-visible` 规则里再声明 `border-radius`（权重压过全局；`tokens-usage.test.ts` 守着 skip-link）。
 - `BaseLayout.astro` 的 `<head>` 里有一段内联脚本，本站样式 404 时自动刷新页面。改它时保留三点：带 `is:inline`；排在样式链接前面；`addEventListener` 的第三个参数是 `true`。`src/layouts/css-retry.test.ts` 守着第一、三点和刷新次数，守不到位置：改了 `<head>` 的顺序，要看 `dist/` 里它是不是还在第一个 `<link rel="stylesheet">` 之前。别把脚本失败也算进来：脚本取不到页面照样能读，广告拦截插件拦掉脚本时还会误刷。
+- 「关于博主」页的照片由 `PlaceList.astro` 在构建时处理，宽高只从 `getImage` 返回的 `attributes` 取，别读原图的 `src.width` / `src.height`：读了 Astro 会把原图也发布到 `dist/_astro`，手机照片就会带着定位上网。单测守不到这一点，改完看 `dist/_astro` 里这些照片是不是只有 `.webp`。
+- 「关于博主」页的正文和 `PLACES` 里的地点说明是负责人逐字确认过的，要改字先问负责人。
 - 改完记得刷新 `dist/` 里的东西不要入库（`.gitignore` 已忽略）。
