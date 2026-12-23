@@ -27,8 +27,11 @@ main.has-hero > .page {
 .layout-sidebar {
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
 }
+/* 文章和目录各按自己的宽度排成一组再居中，中间就是 32px 栏距。
+   文章列不能写 1fr：文章卡片最宽 720px，多出来的宽度会变成文章和目录之间的空白。 */
 .layout-toc {
-  grid-template-columns: minmax(0, 1fr) var(--toc-w);
+  grid-template-columns: minmax(0, var(--maxw-prose)) var(--toc-w);
+  justify-content: center;
 }
 .layout-plain {
   grid-template-columns: minmax(0, 1fr);
@@ -56,6 +59,24 @@ main.has-hero > .page {
   gap: 16px;
   position: sticky;
   top: 76px;
+}
+/* 桌宠固定在窗口左下角、始终显示，窗口不够宽时会压到侧栏最后一张卡片。
+   所以滚到底时在侧栏下面留 80px 给它站：只在会挡到的宽度留，桌宠收起或触屏（不显示桌宠）时不留。
+   打字猫的范围更宽，因为它的外框比看板娘宽，而且整个外框都接收点击。
+   当前是哪只、有没有收起，直接读 #pet-widget 上的 data-pet / data-mode，切换后留白自动跟着变。
+
+   80 的算法：滚到底时，侧栏底边离窗口底 = main 下内边距 64 + 页脚高 89 = 153px，加 80 是 233px；
+   打字猫外框的顶在离窗口底 226px 处，只多出 7px。
+   改页脚高度、main 的下内边距或桌宠尺寸时，要重算这个数。 */
+@media (min-width: 961px) and (max-width: 1439px) and (hover: hover) {
+  body:has(#pet-widget[data-pet='live2d'][data-mode='2d']) .sidebar {
+    padding-bottom: 80px;
+  }
+}
+@media (min-width: 961px) and (max-width: 1549px) and (hover: hover) {
+  body:has(#pet-widget[data-pet='kuro'][data-mode='2d']) .sidebar {
+    padding-bottom: 80px;
+  }
 }
 
 /* ===== 顶部导航 ===== */
@@ -340,7 +361,8 @@ main.has-hero > .page {
 /* ===== 页脚 ===== */
 .site-footer {
   border-top: 1px solid var(--border);
-  /* ISSUE-006 I2：页脚恢复统一 32px 上下留白，不再为桌宠预留底部安全区；桌宠在页脚临近时由脚本让位 */
+  /* 统一 32px 上下留白，不为桌宠预留底部安全区。桌宠始终显示，
+     靠下面 .footer-inner 的居中让页脚内容避开窗口左下角 */
   padding: 32px 0;
   color: var(--text-soft);
   font-size: 0.88rem;
@@ -348,9 +370,10 @@ main.has-hero > .page {
 .footer-inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  /* 三组内容聚在中间，不贴左边：左下角是桌宠站的地方 */
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 28px;
 }
 .footer-links,
 .footer-social {
@@ -384,7 +407,7 @@ main.has-hero > .page {
 /* TOC 空间不足时隐藏，正文占满 */
 @media (max-width: 1100px) {
   .layout-toc {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--maxw-prose));
   }
   .toc {
     display: none;
@@ -422,6 +445,11 @@ main.has-hero > .page {
     max-width: 420px;
     margin-inline: auto;
   }
+  /* 一行放不下时，页脚三组上下排成三行，仍然居中 */
+  .footer-inner {
+    flex-direction: column;
+    gap: 8px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -447,9 +475,12 @@ main.has-hero > .page {
   .site-header.is-nav-open .mobile-nav {
     display: block;
   }
+  /* 手机上页脚保持原样（没有桌宠）：靠左，行距 12px。
+     gap 要在这里写回来，否则会继承上面 960px 规则的 8px */
   .footer-inner {
     flex-direction: column;
     align-items: flex-start;
+    gap: 12px;
   }
 }
 
