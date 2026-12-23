@@ -1,7 +1,7 @@
 ---
 id: ISSUE-011
 title: 邮箱复制失败时，“联系我”卡片的按钮仍显示“已复制”
-status: open
+status: fixed
 owner: leader-my-blog-A班
 涉及: [my-blog]
 负责人: zhanghao
