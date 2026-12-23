@@ -70,6 +70,31 @@ const ogImageUrl = new URL(ogImage ?? HERO_IMAGE, Astro.site);
         document.documentElement.setAttribute('data-theme', theme);
       })();
     </script>
+    {/* 上线切换的几十秒里，页面和样式可能分别来自新旧两个版本，样式 404，整页没有样式（ISSUE-010 · SPEC-4）。
+        本站的样式取不到时自动刷新：立刻一次，不行就等 3 秒、再等 8 秒；同一个文件最多 3 次，
+        次数记在 sessionStorage 里，记不了就不刷，免得一直刷。
+        - 必须带 is:inline：打包成外部文件的脚本自己也可能 404。
+        - 必须排在样式链接前面（Astro 把样式链接放在 head 末尾）：放后面会漏掉已经发生的失败。
+        - addEventListener 的第三个参数 true 不能省：加载失败的事件不冒泡，只有捕获阶段收得到。
+        - 只管本站 /_astro/ 下的样式：脚本取不到页面照样能读，外部资源可能是被插件拦的，都不该触发刷新。
+        说明写在这里不写进脚本：is:inline 的内容会原样进每一个页面。 */}
+    <script is:inline>
+      (function () {
+        window.addEventListener('error', function (e) {
+          var el = e.target;
+          if (!el || el.tagName !== 'LINK' || el.rel !== 'stylesheet') return;
+          try {
+            var url = new URL(el.href);
+            if (url.origin !== location.origin || url.pathname.indexOf('/_astro/') !== 0) return;
+            var key = 'css-retry:' + url.pathname;
+            var tried = Number(sessionStorage.getItem(key)) || 0;
+            if (tried >= 3) return;
+            sessionStorage.setItem(key, String(tried + 1));
+            setTimeout(function () { location.reload(); }, [0, 3000, 8000][tried]);
+          } catch (err) {}
+        }, true);
+      })();
+    </script>
     {/* 页面级自定义 head 内容（如文章页的 JSON-LD 结构化数据） */}
     <slot name="head" />
   </head>
