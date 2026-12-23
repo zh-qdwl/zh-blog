@@ -1,7 +1,7 @@
 ---
 id: ISSUE-012
 title: “关于博主”页去掉友链内容，换链用的本站简介换一句
-status: verified
+status: closed
 owner: leader-my-blog-A班
 涉及: [my-blog]
 负责人: zhanghao
