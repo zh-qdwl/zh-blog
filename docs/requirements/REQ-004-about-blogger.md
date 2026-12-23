@@ -1,7 +1,7 @@
 ---
 id: REQ-004
 title: “关于”页改名“关于博主”，补上家乡、工作、爱好和结语
-status: draft
+status: closed
 owner: zhanghao
 涉及: [my-blog]
 负责人: zhanghao
