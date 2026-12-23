@@ -1,0 +1,255 @@
+---
+// 代码框 + 复制按钮（REQ-005 · SPEC-6）。
+// 本站信息（三种格式，可切换）和申请格式（只有一种）共用这一份，复制和失败提示才不会各写各的。
+//
+// - formats 多于一种：上面一排是切换标签；
+// - 只有一种：标签的位置放插槽里的小标题（例如 <h3>申请格式</h3>）。
+interface Format {
+  id: string;
+  label: string;
+  code: string;
+}
+
+interface Props {
+  formats: Format[];
+  /** 复制按钮的读屏名称，例如「复制申请格式」。页面上有两个「复制」，读屏要分得清 */
+  copyLabel: string;
+  /** 多种格式时，切换标签这一组的读屏名称 */
+  tabsLabel?: string;
+}
+
+const { formats, copyLabel, tabsLabel } = Astro.props;
+const multi = formats.length > 1;
+---
+
+<div class="fmt" data-fmt>
+  {multi ? (
+    <div class="fmt-tabs" role="tablist" aria-label={tabsLabel}>
+      {formats.map((f, i) => (
+        <button
+          class:list={['fmt-tab', i === 0 && 'is-active']}
+          type="button"
+          role="tab"
+          aria-selected={i === 0 ? 'true' : 'false'}
+          data-fmt-tab={f.id}
+        >{f.label}</button>
+      ))}
+      <button class="fmt-copy" type="button" data-fmt-copy aria-label={copyLabel}>复制</button>
+    </div>
+  ) : (
+    <div class="fmt-head">
+      <slot />
+      <button class="fmt-copy" type="button" data-fmt-copy aria-label={copyLabel}>复制</button>
+    </div>
+  )}
+
+  {formats.map((f, i) => (
+    <pre
+      class:list={['fmt-code', i !== 0 && 'is-hidden']}
+      data-fmt-panel={f.id}
+      role={multi ? 'tabpanel' : undefined}
+      tabindex="0"
+    ><code>{f.code}</code></pre>
+  ))}
+
+  {/* 失败提示直接写在模板里，平时是空的：脚本现造的节点拿不到这个组件的局部样式。
+      标签之间不能有任何字符，否则 :empty 不成立，空着也会占高度。 */}
+  <p class="fmt-hint" role="status" data-fmt-hint></p>
+</div>
+
+<script>
+  const HINT = '复制失败，请手动选中上面的文字复制';
+
+  /** 复制成没成，要看结果：execCommand('copy') 失败时返回 false，不会抛错 */
+  async function copyText(text: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // 新接口被拒绝，落到下面的旧办法
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;top:-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  }
+
+  // 每个代码框独立工作（一页上可能有好几个）
+  document.querySelectorAll<HTMLElement>('[data-fmt]').forEach((el) => {
+    const tabs = [...el.querySelectorAll<HTMLButtonElement>('[data-fmt-tab]')];
+    const panels = [...el.querySelectorAll<HTMLElement>('[data-fmt-panel]')];
+    const copy = el.querySelector<HTMLButtonElement>('[data-fmt-copy]');
+    const hint = el.querySelector<HTMLElement>('[data-fmt-hint]');
+
+    const select = (id: string) => {
+      tabs.forEach((t) => {
+        const on = t.dataset.fmtTab === id;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      panels.forEach((p) => p.classList.toggle('is-hidden', p.dataset.fmtPanel !== id));
+    };
+
+    tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.fmtTab!)));
+
+    // 左右方向键切换，符合 tablist 的键盘习惯
+    el.querySelector('.fmt-tabs')?.addEventListener('keydown', (event) => {
+      const e = event as KeyboardEvent;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const i = tabs.findIndex((t) => t.classList.contains('is-active'));
+      if (i === -1) return;
+      const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length : (i - 1 + tabs.length) % tabs.length;
+      e.preventDefault();
+      select(tabs[next].dataset.fmtTab!);
+      tabs[next].focus();
+    });
+
+    if (!copy) return;
+    const idle = copy.textContent ?? '复制';
+    let timer = 0;
+
+    copy.addEventListener('click', async () => {
+      const panel = panels.find((p) => !p.classList.contains('is-hidden')) ?? panels[0];
+      if (!panel) return;
+      if (await copyText(panel.textContent ?? '')) {
+        if (hint) hint.textContent = '';
+        copy.textContent = '已复制';
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          copy.textContent = idle;
+        }, 1500);
+        return;
+      }
+      // 失败：不说「已复制」，给出提示，并替读者选中这段文字，按一次系统复制即可
+      if (hint) hint.textContent = HINT;
+      const range = document.createRange();
+      range.selectNodeContents(panel);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    });
+  });
+</script>
+
+<style>
+  .fmt {
+    min-width: 0;
+  }
+  .fmt-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  /* 只有一种格式时：左边是插槽里的小标题，右边是复制按钮 */
+  .fmt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .fmt-tab {
+    padding: 5px 12px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-soft);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease);
+  }
+  .fmt-tab:hover {
+    color: var(--text);
+  }
+  .fmt-tab.is-active {
+    color: var(--link);
+    background: var(--card);
+    border-color: var(--border);
+    font-weight: 600;
+  }
+  .fmt-copy {
+    margin-left: auto;
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--card);
+    color: var(--text-soft);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  }
+  .fmt-copy:hover {
+    color: var(--link);
+    border-color: var(--brand);
+  }
+  /* 代码块：长 URL 必须能换行，否则会把容器撑破
+     （之前交换友链那两栏就是被 URL 撑变形的） */
+  .fmt-code {
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--card);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    line-height: 1.75;
+    color: var(--text);
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .fmt-code.is-hidden {
+    display: none;
+  }
+  .fmt-code code {
+    background: none;
+    padding: 0;
+    font-size: inherit;
+  }
+  .fmt-hint {
+    margin: 8px 0 0;
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1.6;
+  }
+  /* 平时是空的，不能占高度，否则下面的内容会被推下去 */
+  .fmt-hint:empty {
+    display: none;
+  }
+  @media (max-width: 640px) {
+    /* 触控目标 ≥40×40（设计师口径）：上下加高到 40，水平 padding 0 12（不缩字号） */
+    .fmt-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 0 12px;
+      font-size: 0.76rem;
+    }
+    .fmt-copy {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 0 12px;
+    }
+    .fmt-code {
+      font-size: 0.75rem;
+      padding: 12px;
+    }
+  }
+</style>
