@@ -1,7 +1,7 @@
 ---
 id: ISSUE-010
 title: 上线换版本的那几秒，读者可能打开没有样式的页面
-status: open
+status: fixed
 owner: leader-my-blog-A班
 涉及: [my-blog]
 负责人: zhanghao
