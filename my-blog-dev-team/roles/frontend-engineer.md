@@ -25,6 +25,8 @@ npm run dev       # 本地看页面 http://localhost:4321
 - `.astro` 组件没有单测，改了靠 `npm run build` + 本地预览看效果。
 - `.astro` 的 `<style>` 会加 `data-astro-cid` 作用域：`<script>` 里 `createElement` 造的动态节点没有这个属性，动态节点上的样式选择器要写成 `.results :global(a)` 这种（`src/styles/scoped-styles.test.ts` 会拦未包 `:global()` 的动态类名/标签）。
 - 桌宠面板展开只认「指针 hover（延迟 120ms 开 / 160ms 关）」与「键盘可见焦点（立即）」：状态机常量与判定在 `src/lib/pet-panel.ts`，展开规则挂在 `data-panel='open'|'closed'` 上；别再用 `:focus-within` 当展开条件（`src/lib/pet-panel.test.ts` 会拦旧写法）。
+- 桌宠始终显示，`ModelWidget.astro` 里别加页脚临近就隐藏的代码（`src/lib/pet-panel.test.ts` 会拦）。不挡内容靠 `src/styles/layout.css`：页脚内容居中，侧栏在会挡到的宽度底部留 80px。这 80px 按页脚高度、`main` 下内边距和桌宠外框尺寸算，只有 7px 余量，改其中任何一个都要重算；单测只守这个数值，发现不了它们变了。
+- 文章页两栏 `.layout-toc` 的文章列用 `var(--maxw-prose)`，别写成 `1fr`，否则多出来的宽度会变成文章和目录之间的空白（`src/styles/layout.test.ts` 会拦）。
 - Twikoo 评论样式在 `src/styles/comments.css` 的 `/* ===== Twikoo ===== */` 段：每条声明必须带 `!important`、每条选择器以 `.twikoo` 开头（类名来自 Twikoo 1.7.19 产物，`src/styles/comments-css.test.ts` 会拦）；改样式不动 Twikoo 版本号。
 - 文章表格由构建期 rehype 插件 `src/lib/table-wrap.ts`（注册在 `astro.config.mjs` 的 `markdown.rehypePlugins`）包一层 `.table-scroll`；≤640px 表格 `min-width: 520px` + `table-layout: fixed`，桌面仍 auto（`src/lib/table-wrap.test.ts` 有源扫描守卫）。
 - 有鼠标的设备上，文章正文会带 `has-flower-canvas`（选区开花），`base.css` 的 `.prose.has-flower-canvas > *` 给正文每个直接子元素设 `position: relative; z-index: 1`。直接子元素要用别的定位或层级，选择器权重必须压过它，否则样式被静默盖掉；画布因此写成 `.prose.has-flower-canvas > .flower-canvas`，别改短（`src/styles/flower-canvas.test.ts` 会拦）。触屏没有这个类，要用鼠标环境验。
