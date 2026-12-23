@@ -121,13 +121,12 @@ export type FriendLink = {
 
 /**
  * 本站提供给别人的换链信息。
- * 放在 consts 而不是页面里：关于页和 /friends 页都要显示同一份，
- * 两处各写一遍迟早不一致。
+ * 只有友链页在用（FriendInfoCode.astro）。放在 consts 而不是页面里：改信息时不用碰页面代码。
  */
 export const FRIEND_LINK_INFO = {
   name: '昊的博客',
   href: 'https://blog.zhgyx.dpdns.org/',
-  desc: '记录编程、技术与思考',
+  desc: 'Welcome to Howard blog',
   avatar: 'https://blog.zhgyx.dpdns.org/touxiang.webp',
 };
 
