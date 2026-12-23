@@ -20,6 +20,7 @@ src/
 ├── consts.ts          # 站点标题、导航、社交链接（先改这里，含 SITE_START 建站日期、
                         # AUTHOR_ROLE 身份描述，gitee/juejin/csdn 等可选社交字段，
                         # 以及首页整屏 Hero 的 HERO_IMAGE / HERO_FOCUS / HERO_TAGLINES）
+├── assets/about/      # 「关于博主」页的照片，怎么补见下方专门一节
 ├── content/blog/      # 所有文章（Markdown），新增文章就放这里
 ├── content/activity/  # 网站动态条目（frontmatter：date / title / description / draft）
 ├── content.config.ts  # 文章与网站动态的字段定义
@@ -51,7 +52,7 @@ astro.config.mjs      # 站点地址 site、集成配置
 - `/activity` —— 网站动态（页脚「网站动态」入口）
 - `/guestbook` —— 留言（评论系统见下方「打开留言功能」）
 - `/friends` —— 友链
-- `/about` —— 关于
+- `/about` —— 关于博主
 - `/rss.xml`、`/search.json` —— RSS 订阅、站内搜索用的数据接口
 - `/404` —— 404 页
 
@@ -106,6 +107,21 @@ astro.config.mjs      # 站点地址 site、集成配置
 - **文案在下三分之一**。Hero 标题整块落在画面下三分之一（底边距底 ≥84px，窄屏 ≥72px，与底部向下箭头留缝）；选图 / 调 `HERO_FOCUS` 时让主体避开下方文案区。
 
 - **暗色主题会自动压暗浅色底图**。`HERO_TONE` 填 `'light'` 时，暗色主题在底图上叠 `--hero-image-tint`（`rgba(11, 18, 32, 0.60)` × `--hero-image-blend: multiply`），并给打字文案加半透明底托；亮色主题不叠加（画面不变）。首帧兜底用 `--hero-fallback`（暗色为深色渐变 `#1b2433 → #121a28`，不会闪浅色）。
+
+## 给「关于博主」页补照片
+
+家乡的三处地点写在 `src/consts.ts` 的 `PLACES` 里，没有照片的地点只显示名称和说明。补一张照片做两步，再照常提 PR：
+
+1. 把照片放进 `src/assets/about/`。JPG、PNG、WebP 都行；iPhone 的 `.heic` 要先转成 JPG。
+2. 在 `PLACES` 里找到那个地点，去掉 `photo` 前面的 `//`，改两处：`file` 写文件名（大小写要和文件一致），`alt` 写画面里有什么。摄影者已经写好「昊」。
+
+不用压缩，也不用管横竖，构建时会自动缩图、转正。文件名写错时构建会停下来，并说明是哪个地点、哪个文件，线上保持原样。
+
+- **照片原文件会进公开仓库**。手机照片常带拍摄时间、手机型号和定位；页面上的图已经去掉这些，仓库里的原文件还带着，提交后很难彻底删掉。介意的话，第 1 步改用这条命令，它会去掉这些信息，再把照片放进去：
+  ```bash
+  node -e "require('sharp')('原图.jpg').rotate().resize({width:2000}).toFile('src/assets/about/文件名.jpg')"
+  ```
+- **用别人的照片**，`by` 写作者，再加一块 `license`：许可名称、许可链接、原图所在页面、做过的改动，四项都要填，照花洲书院那一条写。
 
 ## 左下角桌宠（看板娘 / 打字猫）
 
