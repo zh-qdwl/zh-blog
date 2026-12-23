@@ -6,7 +6,7 @@
 
 - 改到的文件（`src/components/*.astro`、`src/pages/**`、`src/lib/*.ts`、`src/styles/*.css`）、`src/consts.ts` 的字段、URL 路由（`/blog/[slug]`、`/tags/[tag]` 等，见 README「页面路由」）。
 - 纯数据层放 `src/lib/`（可单测，`src/lib/*.test.ts`），页面只消费它。
-- 样式只用 `src/styles/tokens.css` 的令牌（硬约束 HC-1）；主题有明暗两套。
+- 颜色、圆角、过渡时长只用 `src/styles/tokens.css` 的令牌（硬约束 HC-1），间距和字号照原型写数值；主题有明暗两套。
 - 验收 checklist 写清能 `npm test` 验的（`vitest` 的 `src/**/*.test.ts`）和要 `npm run build` 验的。
 
 ## 技术选型
