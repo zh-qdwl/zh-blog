@@ -39,7 +39,7 @@ npm run dev       # 本地看页面 http://localhost:4321
 - `BaseLayout.astro` 的 `<head>` 里有一段内联脚本，本站样式 404 时自动刷新页面。改它时保留三点：带 `is:inline`；排在样式链接前面；`addEventListener` 的第三个参数是 `true`。`src/layouts/css-retry.test.ts` 守着第一、三点和刷新次数，守不到位置：改了 `<head>` 的顺序，要看 `dist/` 里它是不是还在第一个 `<link rel="stylesheet">` 之前。别把脚本失败也算进来：脚本取不到页面照样能读，广告拦截插件拦掉脚本时还会误刷。
 - 「关于博主」页的照片由 `PlaceList.astro` 在构建时处理，宽高只从 `getImage` 返回的 `attributes` 取，别读原图的 `src.width` / `src.height`：读了 Astro 会把原图也发布到 `dist/_astro`，手机照片就会带着定位上网。单测守不到这一点，改完看 `dist/_astro` 里这些照片是不是只有 `.webp`。
 - 「关于博主」页的正文和 `PLACES` 里的地点说明是负责人逐字确认过的，要改字先问负责人。
-- 友链在两个页面上长得不一样：友链页用 `FriendRows.astro`（大卡片）和 `FriendSwap.astro`（三步换链），「关于博主」页用 `FriendLinks.astro`（小卡片）和 `FriendApply.astro`（旧说明）。`FriendAvatar.astro`、`FriendInfoCode.astro`、`CopyCode.astro` 是两页共用的，改了两页都要看。友链页的文字由负责人逐字确认过，改字先问。
+- 友链只放在友链页，「关于博主」页不放友链内容（负责人定的）。友链列表是 `FriendRows.astro`，头像是 `FriendAvatar.astro`；换链三步是 `FriendSwap.astro`，里面的本站信息是 `FriendInfoCode.astro`，代码框和复制是 `CopyCode.astro`。友链页的文字由负责人逐字确认过，改字先问。
 - 做复制按钮时，退回 `document.execCommand('copy')` 要看它的返回值：失败时返回 `false`，不抛错，只靠 `try / catch` 会误报「已复制」。这个办法借用的临时输入框会带走焦点，用完要还给原来的元素，否则键盘用户再按 Tab 会跳回页面开头。写法照 `ContactCard.astro` 的 `copyText`；单测只守返回值和提示那句话（`src/components/copy-feedback.test.ts`），不守焦点。
 - `ContactCard.astro` 和 `CopyCode.astro` 各有一份 `copyText`，是有意写两份的，别抽成共用文件：一旦共用，Astro 会把这两段脚本从页面内联改成外部 `.js`，后面的脚本跟着推迟，友链页评论区的加载动画就不出现了。给别的组件脚本抽共用代码时，也要比一下构建后页面的外部脚本数。
 - 判断图片取没取到，先看 `complete`、`currentSrc`、`naturalWidth`，没有结果再监听 `load` / `error`：图片可能在脚本运行前就失败了，那时再监听等不到事件。写法照 `FriendAvatar.astro`。
