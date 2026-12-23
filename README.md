@@ -160,4 +160,6 @@ Markdown 表格照常写：构建时 rehype 插件 `src/lib/table-wrap.ts` 会�
 
 站点由 Cloudflare Workers Builds 部署：合入 `master` 后自动构建并发布，生产地址 <https://blog.zhgyx.dpdns.org/>（也是线上验证地址，合入后在这里复核页面）。
 
+每次上线后的几十秒里，新旧两个版本会同时在线，页面引用的样式文件可能取不到（404）。这时页面会自动刷新：立刻一次，不行就等 3 秒、再等 8 秒，同一个样式文件最多 3 次；还取不到就停下，手动刷新即可。平时打开不会触发。脚本在 `src/layouts/BaseLayout.astro` 的 `<head>` 里。
+
 文章《把博客部署到 Cloudflare Pages》讲的是另一种部署方式，与本站现在用的不同。
