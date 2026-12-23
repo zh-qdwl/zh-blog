@@ -1,0 +1,75 @@
+---
+// 友链头像（REQ-005 · SPEC-6）。友链页的大卡片和关于页的小卡片共用。
+//
+// 首字母垫底，图片取到了才盖上去：没填、取不到、一直没返回，看到的都是首字母，
+// 不会有裂图，也不会有空圆圈。
+import type { FriendLink } from '../consts';
+import { firstGlyph, hueFor } from '../lib/friends';
+
+interface Props {
+  friend: FriendLink;
+  /** 默认边长（px）。外层可以用样式在某些宽度下改小 */
+  size: number;
+}
+
+const { friend, size } = Astro.props;
+---
+
+{/* alt 留空：名称就在旁边，写了的话图片取不到时会露出「某某的头像」几个字 */}
+<span class="f-avatar" style={`--hue:${hueFor(friend.name)};--size:${size}px`}><span aria-hidden="true">{firstGlyph(friend.name)}</span>{friend.avatar && <img src={friend.avatar} alt="" width={size} height={size} loading="lazy" decoding="async" />}</span>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.f-avatar').forEach((box) => {
+    const img = box.querySelector('img');
+    if (!img) return;
+    const loaded = () => box.classList.add('is-loaded');
+    const failed = () => img.remove();
+    // 先看图片是不是已经有结果，再监听事件：图片可能在这段脚本运行前就失败了，那时再等事件永远等不到。
+    // 还没开始加载的懒加载图 currentSrc 是空的，会走到监听那一支，不会被误判成失败。
+    if (img.complete && img.currentSrc) (img.naturalWidth ? loaded : failed)();
+    else {
+      img.addEventListener('load', loaded);
+      img.addEventListener('error', failed);
+    }
+  });
+</script>
+
+<style>
+  /* 首字母的配色由名称的色相算出。亮色下字的亮度是 28%：
+     原来的 42% 在偏黄的色相下对比度只有 2.3:1（src/lib/friends.test.ts 守着 4.5:1） */
+  .f-avatar {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    overflow: hidden;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1;
+    color: hsl(var(--hue) 60% 28%);
+    background: hsl(var(--hue) 70% 92%);
+  }
+  :global([data-theme='dark']) .f-avatar {
+    color: hsl(var(--hue) 60% 78%);
+    background: hsl(var(--hue) 40% 22%);
+  }
+  .f-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* 图片取到后：底色换成卡片色（明暗一致），背景透明的头像才不会透出首字母的底色；首字母藏起来 */
+  .f-avatar.is-loaded,
+  :global([data-theme='dark']) .f-avatar.is-loaded {
+    background: var(--card);
+  }
+  .f-avatar.is-loaded > span {
+    visibility: hidden;
+  }
+</style>

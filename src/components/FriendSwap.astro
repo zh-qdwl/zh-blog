@@ -1,0 +1,144 @@
+---
+// 友链页的「交换友链」（REQ-005 · SPEC-6）：三步说明、申请格式、收录要求，都直接展示、不收起。
+// 每一步要用的东西就放在那一步下面：本站信息在第 1 步，申请格式在第 2 步。
+// 关于页用的是旧说明 FriendApply.astro，两页从此不一样。
+//
+// 这里的文字是负责人逐字确认过的（REQ-005「页面文案」），要改字先问负责人。
+import CopyCode from './CopyCode.astro';
+import FriendInfoCode from './FriendInfoCode.astro';
+import { SOCIAL } from '../consts';
+
+const applyFormat = {
+  id: 'apply',
+  label: '申请格式',
+  code: `名称：你的博客叫什么
+链接：https 开头的网址
+头像：正方形图片的网址，建议 100×100 以上
+简介：一句话说明你写什么，20 字以内`,
+};
+const mailto = `mailto:${SOCIAL.email}?subject=${encodeURIComponent('友链申请')}`;
+---
+
+<section class="swap" aria-labelledby="friend-apply-title">
+  <h2 id="friend-apply-title">交换友链</h2>
+  <p class="swap-lead">欢迎换链，三步就好：</p>
+  <ol class="swap-steps">
+    <li>
+      <p>先把本站加到你的站点，本站信息在下面。不强制，加好了我会更快处理。</p>
+      <div class="swap-box">
+        <div class="swap-box-head"><h3>本站信息</h3></div>
+        <FriendInfoCode />
+      </div>
+    </li>
+    <li>
+      <p>复制申请格式，填好你的信息。</p>
+      <div class="swap-box">
+        <CopyCode formats={[applyFormat]} copyLabel="复制申请格式"><h3>申请格式</h3></CopyCode>
+      </div>
+    </li>
+    <li>
+      <p>在<a href="#comments">本页评论区</a>留言，或者<a href={mailto}>发邮件</a>给我。我看到会加。</p>
+    </li>
+  </ol>
+  <div class="swap-rules">
+    <h3>收录要求</h3>
+    <ul>
+      <li>内容以原创技术、生活记录为主。</li>
+      <li>网站是 https 开头，能正常访问。</li>
+      <li>纯采集站、广告站、长期不更新的站点就不加了。</li>
+      <li>长期打不开的友链会移除，恢复后告诉我，我再加回来。</li>
+    </ul>
+  </div>
+</section>
+
+<style>
+  .swap {
+    margin: 44px 0 0;
+    padding-top: 28px;
+    border-top: 1px solid var(--border);
+  }
+  .swap h2 {
+    margin: 0 0 8px;
+    font-size: 1.15rem;
+  }
+  .swap-lead {
+    margin: 0 0 20px;
+    line-height: 1.75;
+  }
+  .swap-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    counter-reset: step;
+  }
+  .swap-steps > li {
+    position: relative;
+    counter-increment: step;
+    padding: 0 0 26px 42px;
+  }
+  .swap-steps > li:last-child {
+    padding-bottom: 0;
+  }
+  /* 步骤编号的圆点 */
+  .swap-steps > li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--brand-soft);
+    color: var(--link);
+    font-size: 0.88rem;
+    font-weight: 700;
+  }
+  /* 步骤之间的竖线 */
+  .swap-steps > li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 14px;
+    top: 34px;
+    bottom: 6px;
+    width: 1px;
+    background: var(--border);
+  }
+  .swap-steps > li > p {
+    margin: 0;
+    line-height: 28px;
+  }
+  .swap-box {
+    margin-top: 12px;
+  }
+  .swap-box-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .swap h3 {
+    margin: 0;
+    font-size: 0.92rem;
+  }
+  .swap-rules {
+    margin-top: 30px;
+  }
+  .swap-rules ul {
+    margin: 10px 0 0;
+    padding-left: 1.3em;
+    line-height: 1.9;
+  }
+  @media (max-width: 640px) {
+    /* 手机上代码框回到整宽，不跟着步骤缩进；步骤之间的竖线会被切成短茬，不画 */
+    .swap-box {
+      margin-left: -42px;
+    }
+    .swap-steps > li:not(:last-child)::after {
+      display: none;
+    }
+  }
+</style>

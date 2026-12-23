@@ -134,7 +134,8 @@ export const FRIEND_LINK_INFO = {
 export const FRIEND_LINKS: FriendLink[] = [
   // 示例（填上即生效）：
   // { name: '某某的博客', desc: '前端 / 随笔', href: 'https://example.com', avatar: '/friend-avatar.webp' },
-  // 头像放到 public/ 下、用本站路径，不直接引用外站地址：外站图片取不到时卡片没有后备显示。
+  // 头像可以不填；填了但取不到时，卡片显示名称的第一个字。
+  // 外站地址不稳定的话，可以把图放到 public/ 下、用本站路径。
   {
     name: '土豆小宅',
     desc: '十年程序员，写技术、AI 和生活',

@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import FriendLinks from '../components/FriendLinks.astro';
-import FriendApply from '../components/FriendApply.astro';
+import FriendRows from '../components/FriendRows.astro';
+import FriendSwap from '../components/FriendSwap.astro';
 import Comments from '../components/Comments.astro';
 import PageBlock from '../components/PageBlock.astro';
 import { FRIEND_LINKS } from '../consts';
@@ -13,25 +13,23 @@ const hasFriends = FRIEND_LINKS.length > 0;
   <PageBlock variant="wide">
   <h1 class="page-title">友情链接</h1>
 
-  {hasFriends ? (
-    <FriendLinks />
-  ) : (
-    <p class="empty">
-      还没有友链。想交换友链的话，先给你的站点加上本站链接，然后通过下面的方式告诉我。
-    </p>
-  )}
+  {/* 这两句引导语是负责人逐字确认过的（REQ-005「页面文案」），要改字先问负责人。
+      没有友链时 FriendRows 什么都不输出，不会留下空的列表框 */}
+  <p class="friends-intro">{hasFriends ? '这些是和本站交换了友链的站点。' : '还没有友链，欢迎来做第一个。'}</p>
+  <FriendRows />
 
-  <FriendApply />
+  <FriendSwap />
   <Comments />
   </PageBlock>
 </BaseLayout>
 
 <style>
   .page-title {
-    margin: 0 0 20px;
+    margin: 0 0 8px;
   }
-  .empty {
+  .friends-intro {
+    margin: 0 0 20px;
     color: var(--text-soft);
-    line-height: 1.8;
+    line-height: 1.75;
   }
 </style>
