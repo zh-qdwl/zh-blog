@@ -134,6 +134,13 @@ export const FRIEND_LINK_INFO = {
 export const FRIEND_LINKS: FriendLink[] = [
   // 示例（填上即生效）：
   // { name: '某某的博客', desc: '前端 / 随笔', href: 'https://example.com', avatar: '/friend-avatar.webp' },
+  // 头像放到 public/ 下、用本站路径，不直接引用外站地址：外站图片取不到时卡片没有后备显示。
+  {
+    name: '土豆小宅',
+    desc: '十年程序员，写技术、AI 和生活',
+    href: 'https://blog.fhf.dpdns.org',
+    avatar: '/friend-tudou.webp',
+  },
 ];
 
 export const MINI_PROGRAM = {
