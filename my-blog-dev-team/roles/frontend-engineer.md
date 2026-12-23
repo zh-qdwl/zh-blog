@@ -9,7 +9,7 @@
 - 文章是 `src/content/blog/*.md`，字段定义 `src/content.config.ts`；网站动态是 `src/content/activity/*.md`（frontmatter `date` / `title` / `description` / `draft`，页面只读 frontmatter）。
 - 站点一览 / 网站动态 / 文章分享的纯函数在 `src/lib/site-stats.ts`、`activity-core.ts`、`article-share.ts`（分享三态文案、复位时长与 URL 拼接在 `article-share.ts`；分享组件是 `ArticleShare.astro`，`rail`（右栏目录上方分享卡）/ `inline`（≤1100 正文后横排条）两变体，用 `data-share-*` 钩子、无全局 id）。
 - 文章页小件：浏览量的判断与请求在 `src/lib/page-views.ts`，占位与脚本在 `ArticleViews.astro`；代码复制的文案与时长在 `src/lib/code-copy.ts`，插按钮在 `src/scripts/code-copy.ts`；文首摘要直接写在 `[...slug].astro`，取 frontmatter 的 `description`。
-- 样式只用 `tokens.css` 的令牌，不写裸色值（硬约束 HC-1）；`tokens.test.ts` / `contrast.test.ts` 会拦。圆角与过渡时长也走令牌：`--radius-xs` 4 / `--radius-sm` 8 / `--radius-md` 10 / `--radius` 12 / `--radius-card` 16 / `--radius-pill` 999px，`--dur-fast` 150ms / `--dur` 220ms / `--dur-slow` 320ms + `--ease`。
+- 颜色只用 `tokens.css` 的令牌，不写裸色值（硬约束 HC-1）；`tokens.test.ts` / `contrast.test.ts` 会拦。圆角与过渡时长也走令牌：`--radius-xs` 4 / `--radius-sm` 8 / `--radius-md` 10 / `--radius` 12 / `--radius-card` 16 / `--radius-pill` 999px，`--dur-fast` 150ms / `--dur` 220ms / `--dur-slow` 320ms + `--ease`。
 
 ## 校验
 

@@ -10,7 +10,7 @@
 
 ## 视觉真源
 
-**代码是运行时行为的唯一客观事实**：`src/styles/tokens.css`（颜色 / 间距 / 字号令牌，明暗两套主题）；`tokens.test.ts` / `contrast.test.ts` 守对比度。
+**代码是运行时行为的唯一客观事实**：`src/styles/tokens.css`（颜色 / 圆角 / 过渡时长令牌，明暗两套主题）；`tokens.test.ts` / `contrast.test.ts` 守对比度。
 
 这里写的是**约定**：组件用法、文案语气、页面模板。与代码不一致时：实现对就更新文档，文档对就提 issue 改代码——**不要直接改文档假装一致**。
 
