@@ -5,18 +5,29 @@ import FriendApply from '../components/FriendApply.astro';
 import ContactCard from '../components/ContactCard.astro';
 import Comments from '../components/Comments.astro';
 import PageBlock from '../components/PageBlock.astro';
+import PlaceList from '../components/PlaceList.astro';
 import { AUTHOR, FRIEND_LINKS } from '../consts';
 ---
 
-<BaseLayout title="关于" description="关于我" layout="plain">
+<BaseLayout title="关于博主" description="关于博主" layout="plain">
   <PageBlock variant="narrow">
   <article>
     <header class="article-header">
-      <h1>关于</h1>
+      <h1>关于博主</h1>
     </header>
     <div class="prose">
-      <p>你好，我是 {AUTHOR}。这里是我的个人博客，用来记录编程、技术学习与日常思考。</p>
+      <p>你好，我是{AUTHOR}。这里是我的个人博客，用来记录编程、技术学习与日常思考。</p>
       <p>这个博客用 <a href="https://astro.build" target="_blank" rel="noopener">Astro</a> 构建，全站静态、访问飞快。</p>
+      {/* 下面三节的文字是负责人逐字确认过的（REQ-004「页面文案」），要改字先问负责人 */}
+      <h2>个人履历</h2>
+      <p>我是河南邓州人，从小就对计算机感兴趣。如果你有机会来邓州，可以去这几个地方走走：</p>
+      <PlaceList />
+      <p>长大后，我真的走进了计算机这一行。在公司里，我认识了很多同事，也交到了朋友。工作有忙有累，但有他们在，还是很开心的。</p>
+      <h2>兴趣爱好</h2>
+      <p>喜欢玩游戏。别的爱好也不少，多了去了。</p>
+      <h2>结语</h2>
+      <p>很幸运，我选择了计算机这个行业。只要你愿意努力，回报还是很可观的。</p>
+      <p>非常感谢每一位读者的关注。因为有你们的阅读，我才能一直写下来。</p>
       <h2>联系我</h2>
       <p>可以在 GitHub 上找到我，或者通过邮件联系。也欢迎去 <a href="/guestbook">留言页</a> 找我。</p>
     </div>
