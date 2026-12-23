@@ -20,6 +20,8 @@
 
 - `.astro` 组件没单测：页面改动要看 `npm run build` 输出 + 浏览器里实际页面，不能只凭 `npm test` 绿。
 - 量布局要带滚动条：无头浏览器默认隐藏滚动条，内容区比 Windows 上实际看到的宽 15px，断点附近容易把重叠误判成不重叠。Playwright 加 `ignoreDefaultArgs: ['--hide-scrollbars']`。改窗口宽度或切换桌宠后等 300ms 再读数。
+- 线上复核等构建完成 2 分钟后再开始：之前新旧版本会混着出现，容易误判。
+- `/_astro/` 下的样式取不到时页面会自动刷新，同一个文件最多 3 次，第 3 次在约 11 秒处。用 Playwright 拦截 `/_astro/about.*.css` 返回 404 就能在本机模拟；要判断「不再刷新」，至少观察 26 秒。带锚点的链接刷新后停在页面顶部是已知限制，不算缺陷。
 - 在生产地址每打开一次文章页，真实浏览量就加一。线上复核不是在验浏览量时，拦掉评论服务的请求（地址是 `src/consts.ts` 的 `envId`）。
 - 本机不计数也不显示浏览量。要在本机验它，照 `docs/specs/SPEC-3-article-page-extras.md` §5「怎么测才不碰线上数据」：正式域名 + 本机 `dist/` + 假计数服务。
 - 评论四档 provider（`COMMENTS.provider`）：当前配置是 `twikoo`（`COMMENTS.provider = 'twikoo'`，`envId` 已配）；四档由 `COMMENTS.provider` 一行切换，`none` 是零后端静态卡档。
