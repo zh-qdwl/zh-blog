@@ -40,6 +40,7 @@ npm run dev       # 本地看页面 http://localhost:4321
 - 「关于博主」页的照片由 `PlaceList.astro` 在构建时处理，宽高只从 `getImage` 返回的 `attributes` 取，别读原图的 `src.width` / `src.height`：读了 Astro 会把原图也发布到 `dist/_astro`，手机照片就会带着定位上网。单测守不到这一点，改完看 `dist/_astro` 里这些照片是不是只有 `.webp`。
 - 「关于博主」页的正文和 `PLACES` 里的地点说明是负责人逐字确认过的，要改字先问负责人。
 - 友链在两个页面上长得不一样：友链页用 `FriendRows.astro`（大卡片）和 `FriendSwap.astro`（三步换链），「关于博主」页用 `FriendLinks.astro`（小卡片）和 `FriendApply.astro`（旧说明）。`FriendAvatar.astro`、`FriendInfoCode.astro`、`CopyCode.astro` 是两页共用的，改了两页都要看。友链页的文字由负责人逐字确认过，改字先问。
-- 做复制按钮时，退回 `document.execCommand('copy')` 要看它的返回值：失败时返回 `false`，不抛错，只靠 `try / catch` 会误报「已复制」。写法照 `CopyCode.astro` 的 `copyText`。
+- 做复制按钮时，退回 `document.execCommand('copy')` 要看它的返回值：失败时返回 `false`，不抛错，只靠 `try / catch` 会误报「已复制」。这个办法借用的临时输入框会带走焦点，用完要还给原来的元素，否则键盘用户再按 Tab 会跳回页面开头。写法照 `ContactCard.astro` 的 `copyText`；单测只守返回值和提示那句话（`src/components/copy-feedback.test.ts`），不守焦点。
+- `ContactCard.astro` 和 `CopyCode.astro` 各有一份 `copyText`，是有意写两份的，别抽成共用文件：一旦共用，Astro 会把这两段脚本从页面内联改成外部 `.js`，后面的脚本跟着推迟，友链页评论区的加载动画就不出现了。给别的组件脚本抽共用代码时，也要比一下构建后页面的外部脚本数。
 - 判断图片取没取到，先看 `complete`、`currentSrc`、`naturalWidth`，没有结果再监听 `load` / `error`：图片可能在脚本运行前就失败了，那时再监听等不到事件。写法照 `FriendAvatar.astro`。
 - 改完记得刷新 `dist/` 里的东西不要入库（`.gitignore` 已忽略）。
