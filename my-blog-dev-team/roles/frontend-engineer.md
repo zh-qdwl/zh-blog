@@ -23,7 +23,7 @@ npm run dev       # 本地看页面 http://localhost:4321
 ## 坑
 
 - `.astro` 组件没有单测，改了靠 `npm run build` + 本地预览看效果。
-- `.astro` 的 `<style>` 会加 `data-astro-cid` 作用域：`<script>` 里 `createElement` 造的动态节点没有这个属性，动态节点上的样式选择器要写成 `.results :global(a)` 这种（`src/styles/scoped-styles.test.ts` 会拦未包 `:global()` 的动态类名/标签）。
+- `.astro` 的 `<style>` 会加 `data-astro-cid` 作用域：`<script>` 里 `createElement` 造的动态节点没有这个属性，动态节点上的样式选择器要写成 `.results :global(a)` 这种（`src/styles/scoped-styles.test.ts` 会拦未包 `:global()` 的动态类名/标签）。父组件的样式要选子组件里的元素也得这样写，如 `FriendRows.astro` 的 `:global(.f-avatar)`，这种单测不拦。
 - 桌宠面板展开只认「指针 hover（延迟 120ms 开 / 160ms 关）」与「键盘可见焦点（立即）」：状态机常量与判定在 `src/lib/pet-panel.ts`，展开规则挂在 `data-panel='open'|'closed'` 上；别再用 `:focus-within` 当展开条件（`src/lib/pet-panel.test.ts` 会拦旧写法）。
 - 桌宠始终显示，`ModelWidget.astro` 里别加页脚临近就隐藏的代码（`src/lib/pet-panel.test.ts` 会拦）。不挡内容靠 `src/styles/layout.css`：页脚内容居中，侧栏在会挡到的宽度底部留 80px。这 80px 按页脚高度、`main` 下内边距和桌宠外框尺寸算，只有 7px 余量，改其中任何一个都要重算；单测只守这个数值，发现不了它们变了。
 - 文章页两栏 `.layout-toc` 的文章列用 `var(--maxw-prose)`，别写成 `1fr`，否则多出来的宽度会变成文章和目录之间的空白（`src/styles/layout.test.ts` 会拦）。
@@ -39,4 +39,7 @@ npm run dev       # 本地看页面 http://localhost:4321
 - `BaseLayout.astro` 的 `<head>` 里有一段内联脚本，本站样式 404 时自动刷新页面。改它时保留三点：带 `is:inline`；排在样式链接前面；`addEventListener` 的第三个参数是 `true`。`src/layouts/css-retry.test.ts` 守着第一、三点和刷新次数，守不到位置：改了 `<head>` 的顺序，要看 `dist/` 里它是不是还在第一个 `<link rel="stylesheet">` 之前。别把脚本失败也算进来：脚本取不到页面照样能读，广告拦截插件拦掉脚本时还会误刷。
 - 「关于博主」页的照片由 `PlaceList.astro` 在构建时处理，宽高只从 `getImage` 返回的 `attributes` 取，别读原图的 `src.width` / `src.height`：读了 Astro 会把原图也发布到 `dist/_astro`，手机照片就会带着定位上网。单测守不到这一点，改完看 `dist/_astro` 里这些照片是不是只有 `.webp`。
 - 「关于博主」页的正文和 `PLACES` 里的地点说明是负责人逐字确认过的，要改字先问负责人。
+- 友链在两个页面上长得不一样：友链页用 `FriendRows.astro`（大卡片）和 `FriendSwap.astro`（三步换链），「关于博主」页用 `FriendLinks.astro`（小卡片）和 `FriendApply.astro`（旧说明）。`FriendAvatar.astro`、`FriendInfoCode.astro`、`CopyCode.astro` 是两页共用的，改了两页都要看。友链页的文字由负责人逐字确认过，改字先问。
+- 做复制按钮时，退回 `document.execCommand('copy')` 要看它的返回值：失败时返回 `false`，不抛错，只靠 `try / catch` 会误报「已复制」。写法照 `CopyCode.astro` 的 `copyText`。
+- 判断图片取没取到，先看 `complete`、`currentSrc`、`naturalWidth`，没有结果再监听 `load` / `error`：图片可能在脚本运行前就失败了，那时再监听等不到事件。写法照 `FriendAvatar.astro`。
 - 改完记得刷新 `dist/` 里的东西不要入库（`.gitignore` 已忽略）。
