@@ -179,83 +179,68 @@ describe('ModelWidget 面板状态机守卫（源扫描）', () => {
   });
 });
 
-// ===== ISSUE-006 I2：页脚临近时桌宠让位（IntersectionObserver + .is-yielding + inert）=====
+// ===== ISSUE-009 I1：桌宠始终显示，不许再有「页脚临近时让位」=====
+//
+// ISSUE-006 曾让桌宠在页脚进入视口底 240px 时淡出并加 inert，结果滚到底就看不见，
+// 页面短的时候一打开就不出现。负责人定了「始终显示」，让位整段删掉。
+// 这组守卫防止它以后被加回来。
 
-/** 返回桌宠让位实现的违规说明（空 = 合规）；可喂合成片段自检 */
-function petYieldViolations(script: string, style: string): string[] {
+/** 去掉注释，只留真正生效的代码（注释里提到历史不算残留） */
+function stripWidgetComments(src: string): string {
+  return src
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|\s)\/\/.*$/gm, '$1');
+}
+
+/** 返回让位残留的说明（空 = 没有残留）；可喂合成片段自检 */
+function petYieldLeftovers(src: string): string[] {
+  const code = stripWidgetComments(src);
   const bad: string[] = [];
-  const cleanStyle = style.replace(/\/\*[\s\S]*?\*\//g, '');
-
-  if (!/IntersectionObserver/.test(script)) bad.push('脚本缺少 IntersectionObserver（观察 .site-footer）');
-  if (!/rootMargin\s*:\s*['"]0px 0px 240px 0px['"]/.test(script)) bad.push("rootMargin 应为 '0px 0px 240px 0px'");
-  if (!/threshold\s*:\s*0\b/.test(script)) bad.push('threshold 应为 0');
-  if (!/['"`]\.site-footer['"`]/.test(script)) bad.push('应观察 .site-footer');
-  if (!/is-yielding/.test(script)) bad.push('脚本缺少 is-yielding 切换');
-  if (!/setAttribute\(\s*['"]inert['"]/.test(script)) bad.push('脚本缺少 inert 设置（让桌宠不可聚焦/不可点）');
-  if (!/removeAttribute\(\s*['"]inert['"]/.test(script)) bad.push('脚本缺少 inert 移除（离开页脚恢复）');
-  if (!/\.blur\(\)/.test(script)) bad.push('让位前应先 blur 桌宠内焦点');
-
-  const yieldRule = cleanStyle.match(/\.pet-widget\.is-yielding\s*\{([^}]*)\}/);
-  if (!yieldRule) {
-    bad.push('样式缺少 .pet-widget.is-yielding 规则');
-  } else {
-    if (!/opacity\s*:\s*0\s*;/.test(yieldRule[1])) bad.push('.pet-widget.is-yielding 应 opacity: 0');
-    if (!/translate\s*:\s*0\s+10px\s*;/.test(yieldRule[1])) bad.push('.pet-widget.is-yielding 应 translate: 0 10px');
-    if (!/pointer-events\s*:\s*none\s*;/.test(yieldRule[1])) bad.push('.pet-widget.is-yielding 应 pointer-events: none');
-  }
-  if (!/\.pet-widget\.is-yielding\s*>\s*\*\s*\{[^}]*pointer-events\s*:\s*none/.test(cleanStyle)) {
-    bad.push('样式缺少 .pet-widget.is-yielding > * { pointer-events: none }（子节点兜底）');
-  }
-  const rootRule = cleanStyle.match(/\.pet-widget\s*\{([^}]*)\}/);
-  if (!rootRule || !/transition\s*:[^;]*opacity[^;]*translate/.test(rootRule[1])) {
-    bad.push('.pet-widget 应声明 opacity/translate 过渡');
-  }
-  const reduced = cleanStyle.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([^}]*)\}/);
-  if (!reduced || !/\.pet-widget\b/.test(reduced[1]) || !/transition\s*:\s*none/.test(reduced[1])) {
-    bad.push('reduced-motion 块应包含 .pet-widget { transition: none }');
-  }
+  if (/is-yielding/.test(code)) bad.push('不应再有 is-yielding（让位用的类名）');
+  if (/\binert\b/.test(code)) bad.push('不应再给桌宠加 inert（滚到底也要能点、能聚焦）');
+  if (/\.site-footer/.test(code)) bad.push('桌宠不应再盯着 .site-footer');
   return bad;
 }
 
-describe('ISSUE-006 I2 桌宠页脚让位守卫（源扫描 + 自检）', () => {
-  const VALID_YIELD_SCRIPT = `
+describe('ISSUE-009 I1 桌宠始终显示守卫（源扫描 + 自检）', () => {
+  const OLD_YIELD_SCRIPT = `
     const footer = document.querySelector('.site-footer');
     const io = new IntersectionObserver((entries) => {
       const pet = widget();
-      if (hit) { if (document.activeElement) (document.activeElement as HTMLElement).blur(); pet.classList.add('is-yielding'); pet.setAttribute('inert', ''); }
+      if (hit) { pet.classList.add('is-yielding'); pet.setAttribute('inert', ''); }
       else { pet.classList.remove('is-yielding'); pet.removeAttribute('inert'); }
     }, { rootMargin: '0px 0px 240px 0px', threshold: 0 });
   `;
-  const VALID_YIELD_STYLE = `
-    .pet-widget { transition: opacity var(--dur) var(--ease), translate var(--dur) var(--ease); }
+  const OLD_YIELD_STYLE = `
     .pet-widget.is-yielding { opacity: 0; translate: 0 10px; pointer-events: none; }
     .pet-widget.is-yielding > * { pointer-events: none !important; }
-    @media (prefers-reduced-motion: reduce) { .pet-widget { transition: none; } }
   `;
 
-  it('自检：合规样例无违规；旧片段（无 observer / 无 inert / 无 is-yielding 规则 / 无 reduced-motion）必判违规', () => {
-    expect(petYieldViolations(VALID_YIELD_SCRIPT, VALID_YIELD_STYLE)).toEqual([]);
+  it('自检：旧的让位脚本和样式必判违规；只在注释里提到不算；干净的代码无违规', () => {
+    const script = petYieldLeftovers(OLD_YIELD_SCRIPT);
+    expect(script.some((m) => m.includes('is-yielding'))).toBe(true);
+    expect(script.some((m) => m.includes('inert'))).toBe(true);
+    expect(script.some((m) => m.includes('.site-footer'))).toBe(true);
+    expect(petYieldLeftovers(OLD_YIELD_STYLE).some((m) => m.includes('is-yielding'))).toBe(true);
 
-    const noObserver = petYieldViolations(VALID_YIELD_SCRIPT.replaceAll('IntersectionObserver', 'ResizeObserver'), VALID_YIELD_STYLE);
-    expect(noObserver.some((m) => m.includes('IntersectionObserver'))).toBe(true);
+    expect(petYieldLeftovers("pet.setAttribute('inert', '');")).toHaveLength(1);
+    expect(petYieldLeftovers("io.observe(document.querySelector('.site-footer'));")).toHaveLength(1);
 
-    const noInert = petYieldViolations(VALID_YIELD_SCRIPT.replaceAll("setAttribute('inert', '')", ''), VALID_YIELD_STYLE);
-    expect(noInert.some((m) => m.includes('inert'))).toBe(true);
-
-    const noYieldRule = petYieldViolations(VALID_YIELD_SCRIPT, VALID_YIELD_STYLE.replace(/\.pet-widget\.is-yielding\s*\{[^}]*\}/, ''));
-    expect(noYieldRule.some((m) => m.includes('.pet-widget.is-yielding 规则'))).toBe(true);
-
-    const noReduced = petYieldViolations(VALID_YIELD_SCRIPT, VALID_YIELD_STYLE.replace(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\}/, ''));
-    expect(noReduced.some((m) => m.includes('reduced-motion'))).toBe(true);
+    const onlyComments = `
+      // ISSUE-006 曾在 .site-footer 临近时加 is-yielding 和 inert
+      /* .pet-widget.is-yielding 已删除 */
+      <!-- inert -->
+      .pet-widget { position: fixed; }
+    `;
+    expect(petYieldLeftovers(onlyComments)).toEqual([]);
   });
 
-  it('src/components/ModelWidget.astro 实现让位（IO 240px 缓冲 + inert/blur + is-yielding 样式）', () => {
+  it('src/components/ModelWidget.astro 里没有让位的残留', () => {
     const src = readFileSync(WIDGET_PATH, 'utf-8');
-    const script = extractBlocks(src, 'script').join('\n');
-    const style = extractBlocks(src, 'style').join('\n');
-    const violations = petYieldViolations(script, style);
-    expect(violations, `ModelWidget.astro 未通过页脚让位守卫：\n- ${violations.join('\n- ')}`).toEqual([]);
-    expect(script).toContain('is-yielding');
-    expect(style).toContain('.pet-widget.is-yielding');
+    const leftovers = petYieldLeftovers(src);
+    expect(leftovers, `ModelWidget.astro 又出现了让位代码：\n- ${leftovers.join('\n- ')}`).toEqual([]);
+    // 防空扫：确实读到了桌宠组件
+    expect(src).toContain('id="pet-widget"');
   });
 });
