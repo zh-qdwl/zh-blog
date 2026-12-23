@@ -115,7 +115,7 @@ function isCurrentBranch(link: (typeof NAV_LINKS)[number]): boolean {
           'children' in link && link.children ? (
             <li>
               {/* 父项在这里只当分组标题，不做链接：它的 href 和第一个子项
-                  指向同一个页面（文章→全部文章、关于→关于我），做成链接就是重复项 */}
+                  指向同一个页面（文章→全部文章、关于→关于博主），做成链接就是重复项 */}
               <p class="group">{link.label}</p>
               <ul class="sub">
                 {link.children.map((child) => (
