@@ -8,6 +8,7 @@ owner: UI 设计师
 来源引用:
   - docs/requirements/REQ-004-about-blogger.md（定稿 commit 834a0ce）
   - 线上 /about/ 页的真实标记与样式（2026-12-23，master 6e4897e）；页头、联系我、小伙伴们、友链申请、联系卡片、页脚照搬，不是本件改动
+  - “小伙伴们”的友链卡片：PR 18（commit f72efd4）里的数据、头像与现有 FriendLinks 组件样式，不是本件改动
   - src/styles/tokens.css · src/styles/base.css（现行令牌与正文样式，本件不新增令牌）
 照片来源:
   - 花洲书院大门：Windmemories，https://commons.wikimedia.org/wiki/File:20260904_Huazhou_Academy_04.jpg ，CC BY-SA 4.0，已裁剪并压缩
@@ -15,7 +16,7 @@ owner: UI 设计师
   - 湿地公园、展览馆的图是灰底示意块，不是照片，只用来看“以后补上照片”的版面
 mock 声明: 原型不发任何网络请求（照片的“原图”“许可”和 Astro 是真链接，点了才会打开）；照片加载中 / 失败、补照片都是本地模拟；评论区只留位置，不加载；桌宠不在原型里
 评审记录:
-  - （待 AI 产品经理确认）
+  - 2026-12-23 AI 产品经理: 请把“小伙伴们”按有 1 张友链卡片来画（已改）；整体待确认
 待定项:
   - 花洲书院放几张: 推荐只放书院大门一张（和以后每处一张对齐），待 AI 产品经理确认
   - 照片的替代文字与署名行里“原图”“已裁剪并压缩”这几个字: 不在负责人逐字确认的文案里，待 AI 产品经理确认
@@ -151,9 +152,14 @@ mock 声明: 原型不发任何网络请求（照片的“原图”“许可”�
 
   <h2 id="contact">联系我</h2>
   <p>可以在 GitHub 上找到我，或者通过邮件联系。也欢迎去 <a href="/guestbook">留言页</a> 找我。</p>
-</div>  <section class="friends-section" aria-labelledby="friends-title" data-astro-cid-kh7btl4r> <h2 id="friends-title" class="section-heading" data-astro-cid-kh7btl4r>小伙伴们</h2> <p class="friends-empty" data-astro-cid-kh7btl4r>
-这里还空着。如果你也在写博客，欢迎<a href="#friend-apply-title" data-astro-cid-kh7btl4r>交换友链</a>。
-</p> <p class="friends-more" data-astro-cid-kh7btl4r> <a href="/friends" data-astro-cid-kh7btl4r>查看友情链接页 →</a> </p> </section> <section class="friend-apply" aria-labelledby="friend-apply-title" data-astro-cid-fbmzbvw6> <h2 id="friend-apply-title" class="apply-title" data-astro-cid-fbmzbvw6>交换友链</h2> <p class="apply-intro" data-astro-cid-fbmzbvw6>
+</div>  <section class="friends-section" aria-labelledby="friends-title" data-astro-cid-kh7btl4r> <h2 id="friends-title" class="section-heading" data-astro-cid-kh7btl4r>小伙伴们</h2> <ul class="friend-list" data-astro-cid-fhfa3koh>
+    <li class="friend-card" data-astro-cid-fhfa3koh>
+      <a href="https://blog.fhf.dpdns.org" target="_blank" rel="noopener" data-astro-cid-fhfa3koh>
+        <img class="avatar" src="data:image/webp;base64,UklGRkYAAABXRUJQVlA4TDkAAAAvp8ApAA9wTfhnw/8Mfv7jAWrbtpEEZLCsnsEOUHltniai/0KCBLtD6FLlv9gfCbw1ouoC2aTTwQUA" alt="土豆小宅的头像" width="56" height="56" loading="lazy" data-astro-cid-fhfa3koh />
+        <span class="info" data-astro-cid-fhfa3koh><span class="name" data-astro-cid-fhfa3koh>土豆小宅</span><span class="desc" data-astro-cid-fhfa3koh>十年程序员，写技术、AI 和生活</span></span>
+      </a>
+    </li>
+  </ul> <p class="friends-more" data-astro-cid-kh7btl4r> <a href="/friends" data-astro-cid-kh7btl4r>查看友情链接页 →</a> </p> </section> <section class="friend-apply" aria-labelledby="friend-apply-title" data-astro-cid-fbmzbvw6> <h2 id="friend-apply-title" class="apply-title" data-astro-cid-fbmzbvw6>交换友链</h2> <p class="apply-intro" data-astro-cid-fbmzbvw6>
 欢迎换链。把你的站点信息发我，我看到会加。下面是本站信息的三种格式，
     挑你建站工具顺手的那种复制就行。
 </p> <div class="apply-section" data-astro-cid-fbmzbvw6> <p class="block-label" data-astro-cid-fbmzbvw6>我的站点信息</p> <div class="fmt" data-fmt data-astro-cid-s2m3wgda> <div class="fmt-tabs" role="tablist" aria-label="换链信息格式" data-astro-cid-s2m3wgda> <button class="fmt-tab is-active" type="button" role="tab" aria-selected="true" data-fmt-tab="html" data-astro-cid-s2m3wgda>HTML</button><button class="fmt-tab" type="button" role="tab" aria-selected="false" data-fmt-tab="md" data-astro-cid-s2m3wgda>Markdown</button><button class="fmt-tab" type="button" role="tab" aria-selected="false" data-fmt-tab="text" data-astro-cid-s2m3wgda>纯文本</button> <button class="fmt-copy" type="button" data-fmt-copy data-astro-cid-s2m3wgda>复制</button> </div> <pre class="fmt-code" data-fmt-panel="html" role="tabpanel" tabindex="0" data-astro-cid-s2m3wgda><code data-astro-cid-s2m3wgda>&lt;a href=&quot;https://blog.zhgyx.dpdns.org/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
