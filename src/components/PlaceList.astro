@@ -1,11 +1,11 @@
 ---
-// 「关于博主」页的家乡三处（REQ-004 · SPEC-5）。数据在 src/consts.ts 的 PLACES。
+// 「关于博主」页的家乡三处（REQ-004 · SPEC-5）。数据在 src/data/places.ts 的 PLACES。
 //
 // 照片是地点文字后面「多出来的一块」，不是图位：没有照片就不输出 figure，那一处就是一段完整的话。
 // 以后补照片只要放文件、改 PLACES 里的一行，这里不用动。
 import type { ImageMetadata } from 'astro';
 import { getImage } from 'astro:assets';
-import { PLACES } from '../consts';
+import { PLACES } from '../data/places';
 
 // 照片放在 src/assets/about/ 而不是 public/：构建时自动缩图、按拍摄方向转正、去掉拍摄信息。
 const files = import.meta.glob<{ default: ImageMetadata }>(

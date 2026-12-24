@@ -49,7 +49,7 @@
 | 本机路径变量 | `~/.claude/my-blog-local.env`（模板 [`my-blog-local.env.example`](my-blog-local.env.example)） |
 | 开 PR | [`scripts/open-pr.sh`](scripts/open-pr.sh)（`gh pr create`，目标 `master`） |
 | 各角色在本项目的补充 | [`roles/`](roles/) |
-| 站点的内容与配置入口 | `src/consts.ts`（站点标题、导航、社交、`COMMENTS`、Hero 配置）· `astro.config.mjs`（site、sitemap）· `src/content/blog/`（文章） |
+| 站点的内容与配置入口 | `src/consts.ts`（站点标题、导航、社交、`COMMENTS`、Hero 配置）· `src/data/friends.ts`（友链）· `src/data/places.ts`（「关于博主」页的地点和照片）· `astro.config.mjs`（site、sitemap）· `src/content/blog/`（文章） |
 
 **用到才查，不要通读**：[`knowledge/hard-constraints.md`](knowledge/hard-constraints.md)（写需求、出原型、写方案时逐条对）。
 

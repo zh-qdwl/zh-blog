@@ -6,7 +6,7 @@
 
 - 新文件放哪个目录、能引用谁，见 README「代码分层」；不该有的引用 `src/layers.test.ts` 会拦。
 - 数据层在 `src/lib/*.ts`，纯函数优先，配 `src/lib/*.test.ts`；只在构建时用的插件在 `src/build/`。
-- 站点级配置集中在 `src/consts.ts`（标题、导航、社交、`COMMENTS`、Hero 的 `HERO_IMAGE` / `HERO_TONE` / `HERO_FOCUS` / `HERO_TAGLINES`）。
+- 站点级配置集中在 `src/consts.ts`（标题、导航、社交、`COMMENTS`、Hero 的 `HERO_IMAGE` / `HERO_TONE` / `HERO_FOCUS` / `HERO_TAGLINES`）；友链在 `src/data/friends.ts`，「关于博主」页的地点和照片在 `src/data/places.ts`。
 - 文章是 `src/content/blog/*.md`，字段定义 `src/content.config.ts`；网站动态是 `src/content/activity/*.md`（frontmatter `date` / `title` / `description` / `draft`，页面只读 frontmatter）。
 - 站点一览 / 网站动态 / 文章分享的纯函数在 `src/lib/site-stats.ts`、`activity-core.ts`、`article-share.ts`（分享三态文案、复位时长与 URL 拼接在 `article-share.ts`；分享组件是 `ArticleShare.astro`，`rail`（右栏目录上方分享卡）/ `inline`（≤1100 正文后横排条）两变体，用 `data-share-*` 钩子、无全局 id）。
 - 文章页小件：浏览量的判断与请求在 `src/lib/page-views.ts`，占位与脚本在 `ArticleViews.astro`；代码复制的文案与时长在 `src/lib/code-copy.ts`，插按钮在 `src/scripts/code-copy.ts`；文首摘要直接写在 `[...slug].astro`，取 frontmatter 的 `description`。

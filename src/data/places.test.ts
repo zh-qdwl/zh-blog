@@ -1,16 +1,16 @@
 // REQ-004 · SPEC-5：「关于博主」页家乡三处的照片数据检查。
 //
-// 负责人以后会自己补照片：把文件放进 src/assets/about/，在 src/consts.ts 的 PLACES 里改一行。
+// 负责人以后会自己补照片：把文件放进 src/assets/about/，在 src/data/places.ts 的 PLACES 里改一行。
 // 这里拦三种最容易出的错：文件名或大小写写错、画面说明没填（或留着模板原话）、摄影者没填。
 // 页面文案不写进单测：以后负责人改字，不该先改测试。
 
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { PLACES, type Place } from './consts';
+import { PLACES, type Place } from './places';
 
-const ASSET_DIR = join(import.meta.dirname, 'assets', 'about');
-/** consts.ts 里注释掉的模板写的画面说明；原样留着就等于没填 */
+const ASSET_DIR = join(import.meta.dirname, '..', 'assets', 'about');
+/** places.ts 里注释掉的模板写的画面说明；原样留着就等于没填 */
 const TEMPLATE_ALT = '画面里有什么';
 
 /** 返回照片数据的问题（空 = 没问题）。files 是 src/assets/about/ 下真实的文件名 */

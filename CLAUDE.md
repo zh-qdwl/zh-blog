@@ -20,6 +20,7 @@
 | 流程产物（需求 / 原型 / 方案 / 测试 / issue / 视觉规范） | [`docs/`](docs/)（六个目录各有 `README.md` 与 `_TEMPLATE.md`） |
 | 硬约束 | [`my-blog-dev-team/knowledge/hard-constraints.md`](my-blog-dev-team/knowledge/hard-constraints.md) |
 | 站点配置入口（标题、导航、`COMMENTS`、Hero） | `src/consts.ts` · `astro.config.mjs` · `src/content/blog/` |
+| 友链、「关于博主」页的地点和照片 | `src/data/friends.ts` · `src/data/places.ts` |
 
 ---
 
