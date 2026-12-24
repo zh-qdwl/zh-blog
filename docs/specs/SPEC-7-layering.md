@@ -189,7 +189,8 @@ Astro 对组件里的 `<script>` 有两种处理：小于 4KB、不和别人共�
 
 ### 自动检查怎么写
 
-- 用 TypeScript 自带的 `ts.preProcessFile` 找引用，它是现有的开发依赖，不用装新东西。静态引用、动态 `import()`、`typeof import()` 都能找到。
+- 用 TypeScript 的语法树找引用（`ts.createSourceFile`），它是现有的开发依赖，不用装新东西。静态引用、动态 `import()`、`typeof import()` 都能找到。原来写的是 `ts.preProcessFile`，编码后复核发现它会漏 `export * as x from`，以及带反引号的正则后面的引用，所以换掉。
+- `kuro.ts` 只能用 `import()` 引用引擎，静态引用也要报错：否则每一页都会下载引擎。
 - `.astro` 文件把开头的代码和每段打包脚本分开检查，`is:inline` 的脚本不能引用别的文件，跳过。取脚本的写法照 `scoped-styles.test.ts` 的 `extractBlocks`，它已经处理了自闭合的 `<script … />`。
 - 引用路径先去掉 `?url` 这类后缀再判断文件在不在。
 - 规则写成一张表放在文件开头，和第 3 节的表一致。例外逐个写文件名，并注明原因。
