@@ -30,7 +30,7 @@
 
 **合入前 · 本机门禁（必须过）**
 
-1. `npm test` —— Vitest 单测（纯 TS 数据层：`src/lib/`、tokens 等）。
+1. `npm test` —— Vitest 单测（纯 TS 数据层：`src/lib/`、tokens、代码分层等）。
 2. `npm run build` —— Astro 构建进 `dist/`，构建过 = 页面能出。
 3. `npm run check` —— `astro check` 类型检查，0 error。
 4. `npm run dev` —— 本地起 http://localhost:4321 看页面（需要肉眼看效果的项）。

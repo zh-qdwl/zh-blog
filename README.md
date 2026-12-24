@@ -10,7 +10,7 @@ npm run dev      # 启动本地预览，打开 http://localhost:4321
 npm run build    # 生成静态站点到 dist/
 npm run check    # Astro / TypeScript 类型检查（astro check）
 npm run preview  # 预览构建结果
-npm test         # 运行单元测试（纯数据层 lib/、样式变量 tokens.css 等）
+npm test         # 运行单元测试（纯数据层 lib/、样式变量 tokens.css、代码分层等）
 ```
 
 ## 目录结构
@@ -54,16 +54,22 @@ astro.config.mjs      # 站点地址 site、集成配置
 | `src/consts.ts`、`src/data/`（下面叫「配置与内容」） | 站点配置、手写的内容清单和它们的类型 | 只能互相引用 |
 | `src/lib/` | 计算和判断，不碰浏览器和文件。只有 `posts.ts`、`activity.ts` 可以读内容集合 | 配置与内容、`lib` |
 | `src/build/` | 只在构建时运行的插件，可以用 `node:` 模块 | `lib`、`build` |
-| `src/scripts/` | 只在浏览器里运行的代码。只有 `pet/kuro.ts` 可以引用 `vendor` 里的打字猫引擎，选中打字猫才下载 | `lib`、`scripts` |
+| `src/scripts/` | 只在浏览器里运行的代码。只有 `pet/kuro.ts` 可以引用 `vendor` 里的打字猫引擎，而且只能用 `import()`，这样选中打字猫才下载 | `lib`、`scripts` |
 | `src/components/` | 界面 | 配置与内容、`lib`、`scripts`、`components` |
 | `src/layouts/` | 页面骨架 | 同上，加 `layouts`、`styles` |
 | `src/pages/` | 路由。只有文章页可以从 `astro:content` 引用 `render` | 配置与内容、`lib`、`scripts`、`components`、`layouts` |
+| `src/styles/` | 全站样式 | 只能引用自己 |
 | `src/vendor/` | 第三方代码 | 只能引用自己 |
+| `src/content.config.ts` | 文章与网站动态的字段定义 | 只能引用 Astro 自己的包 |
 | `astro.config.mjs` | 站点构建配置 | `build` |
+
+检查只读 `.ts`、`.js`、`.mjs`、`.astro`，不读 `.css`。单测可以随意引用，但别的文件不能引用单测。
 
 - `.astro` 里的打包脚本（没写 `is:inline` 的 `<script>`）在浏览器里运行，只能引用 `lib` 和 `scripts`。
 - 两段打包脚本不要共用同一个文件，Astro 会把它们拆成外部 `.js`，运行得更晚。确认没有影响的，登记在 `src/layers.test.ts` 的 `SHARED_BY_SCRIPTS`。
-- 挂到 `window` 上的 `__名字` 要登记在 `src/env.d.ts`。
+- 双下划线开头的名字（如 `__createDotLoader`）只给挂在 `window` 上的东西用，都要登记在 `src/env.d.ts`；普通变量别这样起名，也会报错。
+- 文件之间不能循环引用，`src/vendor/` 内部除外。引用路径要直接写明，用变量拼出来的会报错。
+- 在 `src/` 下新建放代码的目录，要在 `src/layers.test.ts` 的 `LAYERS` 里加一层，上面的表也一起改。
 - 确实需要例外时，在 `src/layers.test.ts` 的 `EXCEPTIONS` 里写明文件名和原因。
 
 ### 页面路由
