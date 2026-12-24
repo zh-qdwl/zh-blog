@@ -467,6 +467,11 @@ main.has-hero > .page {
   .nav-links {
     display: none;
   }
+  /* 桌面靠 .nav-links 的 margin-left: auto 把按钮推到右边，它在这里隐藏了，改由按钮这组自己推。
+     只能写在这个断点里：写到外面，641px 以上两个 auto 会平分空隙 */
+  .nav-actions {
+    margin-left: auto;
+  }
   .icon-btn.nav-toggle {
     display: inline-flex;
   }

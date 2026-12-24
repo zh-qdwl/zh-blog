@@ -410,6 +410,22 @@ a.tag:hover {
     margin-right: 16px;
   }
 }
+/* 用 ├── └── 画的层级图折行后看不出层级，所以不折行，放不下就左右滑动。
+   data-tree 由 src/lib/code-highlight.ts 在构建时加。
+   !important 是因为全站代码的折行（white-space: pre-wrap）写在行内样式里。 */
+.prose pre[data-tree] {
+  white-space: pre !important;
+  overscroll-behavior-x: contain;
+}
+/* 不折行后第一行会伸到按钮下面被盖住，手机上让「复制」单独占一行。
+   右边的 16px 与上面那条一样，用来避开悬浮按钮 */
+@media (max-width: 640px) {
+  .prose pre[data-tree] .code-copy {
+    float: none;
+    display: flex;
+    margin: -4px 16px 6px auto;
+  }
+}
 .code-copy:hover {
   color: var(--link);
   border-color: var(--brand);

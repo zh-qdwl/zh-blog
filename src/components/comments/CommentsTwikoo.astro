@@ -1,4 +1,5 @@
 ---
+import ContactLinks from './ContactLinks.astro';
 import NoScriptNotice from './NoScriptNotice.astro';
 
 interface Props {
@@ -16,23 +17,49 @@ const { config, path, lazy } = Astro.props;
 // 它是那份核对结果成立的前提。升级时改这一行，然后回去重做一遍核对。
 const TWIKOO_VERSION = '1.7.19';
 const cdn = `https://cdn.jsdelivr.net/npm/twikoo@${TWIKOO_VERSION}/dist/twikoo.min.js`;
+
+// 评论脚本取不到时的提示（ISSUE-013 E2）。写在模板里、平时 hidden；失败时藏起挂载区、露出它。
+// 失败有三种：脚本报错（连不上、404）、取回来的内容不对（window.twikoo 不存在）、15 秒没有结果。
+//
+// 加载脚本里容易改坏的几点（twikoo-loader.test.ts 守着）：
+// - 重试要换网址（?retry=n）。第一次请求一直没结果时，用同一个网址再取，
+//   Chrome 会接着等旧的那次，点了等于没点。
+// - 只初始化一次：旧脚本和重试的脚本可能先后都到，只认先到的。
+//   旧脚本后来才报错，也不能把正在进行的重试判成失败。
+// - 15 秒的计时不能靠点阵：留言页不显示点阵，靠它就永远不会出提示。
+// - 点「重新加载」后按钮会藏起来，焦点要移到 #comments（所以它有 tabindex="-1"），
+//   否则键盘用户再按 Tab 会跳回页面开头。
+// - 读屏靠 [data-comments-status] 念出提示。它要平时就在页面上、内容为空，出提示时才写字；
+//   role="status" 不能直接加在提示上，提示平时是 hidden，露出来时读屏不一定会念。
 ---
 
-<section id="comments" class="comments" aria-label="评论">
+<section id="comments" class="comments" aria-label="评论" tabindex="-1">
   <div id="twikoo-mount" class="comments-mount"></div>
+  <div class="comments-fail" data-comments-fail hidden>
+    <p class="comments-hint">评论没有加载出来，可能是网络不稳定。</p>
+    <button class="btn comments-retry" type="button" data-comments-retry>重新加载</button>
+    <p class="comments-hint">也可以直接找我：</p>
+    <ContactLinks />
+  </div>
+  <p class="sr-only" role="status" data-comments-status></p>
   <NoScriptNotice />
 </section>
 
 <script is:inline define:vars={{ cdn, envId: config.envId, region: config.region, path, lazy }}>
   (function () {
     const host = document.getElementById('twikoo-mount');
-    if (!host) return;
+    const section = document.getElementById('comments');
+    if (!host || !section) return;
+    const failBox = section.querySelector('[data-comments-fail]');
+    const retryBtn = section.querySelector('[data-comments-retry]');
+    const statusEl = section.querySelector('[data-comments-status]');
 
-    let loaded = false;
+    let started = false; // load() 只进一次
+    let ready = false; // 评论已经初始化，之后来的脚本和报错都不管
+    let attempt = 0; // 第几次取脚本
+    let waitTimer = 0;
     // 加载指示器：懒加载那几秒原本是纯空白，这里用一个点阵动画填上。
-    // 脚本加载失败/超时也会移除，不能让占位一直挂着。
     let loader = null;
-    let loaderTimer = 0;
     let loaderShownAt = 0;
 
     function showLoader() {
@@ -43,85 +70,123 @@ const cdn = `https://cdn.jsdelivr.net/npm/twikoo@${TWIKOO_VERSION}/dist/twikoo.m
       } catch (e) {
         // 指示器只是装饰，坏了不影响评论本身
         loader = null;
-        return;
       }
-      // 15 秒兜底：网络异常时别让点阵一直转
-      loaderTimer = window.setTimeout(hideLoader, 15000);
     }
 
-    function hideLoader() {
-      window.clearTimeout(loaderTimer);
-      loaderTimer = 0;
-      if (!loader) return;
-      // 至少显示 600ms，否则评论加载很快时点阵只是一闪，
-      // 反而像页面闪了一下，比不显示还糟。
-      const elapsed = Date.now() - loaderShownAt;
-      const wait = Math.max(0, 600 - elapsed);
+    // 收起点阵，收完再做 next（没有点阵就马上做）
+    function hideLoader(next) {
       const done = () => {
         if (loader) {
           loader.destroy();
           loader = null;
         }
+        if (next) next();
       };
+      if (!loader) return done();
+      // 至少显示 600ms，否则评论加载很快时点阵只是一闪，
+      // 反而像页面闪了一下，比不显示还糟。
+      const wait = Math.max(0, 600 - (Date.now() - loaderShownAt));
       if (wait) window.setTimeout(done, wait);
       else done();
     }
 
+    function showFail(on) {
+      if (failBox) failBox.hidden = !on;
+      host.hidden = on;
+      // 让读屏念出提示第一句；文字从提示里取，不另写一份
+      const hint = on && failBox && failBox.querySelector('.comments-hint');
+      if (statusEl) statusEl.textContent = hint ? hint.textContent : '';
+    }
+
+    // 第 n 次没取到。已经初始化、或者又重试过了，就不算数
+    function fail(n) {
+      if (ready || n !== attempt) return;
+      window.clearTimeout(waitTimer);
+      hideLoader(function () {
+        if (!ready && n === attempt) showFail(true);
+      });
+    }
+
     function load() {
-      if (loaded) return;
-      loaded = true;
+      if (started) return;
+      started = true;
+      request();
+    }
+
+    function request() {
+      const n = ++attempt;
       showLoader();
+      window.clearTimeout(waitTimer);
+      waitTimer = window.setTimeout(function () { fail(n); }, 15000);
       const s = document.createElement('script');
-      s.src = cdn;
+      s.src = n === 1 ? cdn : cdn + '?retry=' + (n - 1);
+      s.onerror = function () { fail(n); };
       s.onload = function () {
-        const opts = {
-          envId: envId,
-          el: '#twikoo-mount',
-          // path 由构建期算出，不用 location.pathname——后者带不带尾斜杠取决于
-          // 访客怎么进来，而 Twikoo 把两种形态当成两条独立评论线。
-          path: path,
-          lang: 'zh-CN',
-        };
-        // region 只有腾讯云要填。给 Vercel / Cloudflare 传空串会让它去连一个
-        // 不存在的地域，所以留空时干脆不传这个键。
-        if (region) opts.region = region;
-        window.twikoo.init(opts);
-        // 不等 init 的返回值（不同版本返回 Promise 或 undefined），
-        // 直接盯 DOM：评论真正渲染出来（有 .tk-comments 或任何子节点）就收起点阵。
-        var stopWatch = function () {
-          hideLoader();
-          if (watcher) watcher.disconnect();
-          if (initTimer) clearTimeout(initTimer);
-        };
-        var watcher = new MutationObserver(function () {
-          if (host.querySelector('.tk-comments, .tk-comment, .tk-submit')) stopWatch();
-        });
-        watcher.observe(host, { childList: true, subtree: true });
-        // 评论数为 0 时 Twikoo 也会渲染提示，用超时兜底；总比一直转好
-        var initTimer = setTimeout(stopWatch, 4000);
-        // 带 #评论id 打开页面时，评论区是懒加载 + 异步渲染的：浏览器解析
-        // hash 时锚点元素还不存在，原生跳转不会发生。init 完成后用
-        // MutationObserver 等那条评论真正渲染出来，再手动滚过去。
-        // 10 秒后放弃——评论加载失败或 hash 指向不存在的评论时不无限等。
-        if (location.hash && /^[0-9a-f]{32}$/.test(location.hash.slice(1))) {
-          var targetId = location.hash.slice(1);
-          var tryScroll = function () {
-            var el = document.getElementById(targetId);
-            if (el) {
-              el.scrollIntoView({ block: 'center' });
-              observer.disconnect();
-              return true;
-            }
-            return false;
-          };
-          var observer = new MutationObserver(function () { tryScroll(); });
-          observer.observe(document.body, { childList: true, subtree: true });
-          // 轮询兜底：某些渲染路径不产生 childList 变化
-          var poll = setInterval(function () { if (tryScroll()) clearInterval(poll); }, 300);
-          setTimeout(function () { observer.disconnect(); clearInterval(poll); }, 10000);
-        }
+        if (ready) return;
+        if (!window.twikoo) return fail(n);
+        ready = true;
+        window.clearTimeout(waitTimer);
+        showFail(false);
+        start();
       };
       document.head.appendChild(s);
+    }
+
+    if (retryBtn) {
+      retryBtn.addEventListener('click', function () {
+        showFail(false);
+        section.focus({ preventScroll: true });
+        request();
+      });
+    }
+
+    function start() {
+      const opts = {
+        envId: envId,
+        el: '#twikoo-mount',
+        // path 由构建期算出，不用 location.pathname——后者带不带尾斜杠取决于
+        // 访客怎么进来，而 Twikoo 把两种形态当成两条独立评论线。
+        path: path,
+        lang: 'zh-CN',
+      };
+      // region 只有腾讯云要填。给 Vercel / Cloudflare 传空串会让它去连一个
+      // 不存在的地域，所以留空时干脆不传这个键。
+      if (region) opts.region = region;
+      window.twikoo.init(opts);
+      // 不等 init 的返回值（不同版本返回 Promise 或 undefined），
+      // 直接盯 DOM：评论真正渲染出来（有 .tk-comments 或任何子节点）就收起点阵。
+      var stopWatch = function () {
+        hideLoader();
+        if (watcher) watcher.disconnect();
+        if (initTimer) clearTimeout(initTimer);
+      };
+      var watcher = new MutationObserver(function () {
+        if (host.querySelector('.tk-comments, .tk-comment, .tk-submit')) stopWatch();
+      });
+      watcher.observe(host, { childList: true, subtree: true });
+      // 评论数为 0 时 Twikoo 也会渲染提示，用超时兜底；总比一直转好
+      var initTimer = setTimeout(stopWatch, 4000);
+      // 带 #评论id 打开页面时，评论区是懒加载 + 异步渲染的：浏览器解析
+      // hash 时锚点元素还不存在，原生跳转不会发生。init 完成后用
+      // MutationObserver 等那条评论真正渲染出来，再手动滚过去。
+      // 10 秒后放弃——评论加载失败或 hash 指向不存在的评论时不无限等。
+      if (location.hash && /^[0-9a-f]{32}$/.test(location.hash.slice(1))) {
+        var targetId = location.hash.slice(1);
+        var tryScroll = function () {
+          var el = document.getElementById(targetId);
+          if (el) {
+            el.scrollIntoView({ block: 'center' });
+            observer.disconnect();
+            return true;
+          }
+          return false;
+        };
+        var observer = new MutationObserver(function () { tryScroll(); });
+        observer.observe(document.body, { childList: true, subtree: true });
+        // 轮询兜底：某些渲染路径不产生 childList 变化
+        var poll = setInterval(function () { if (tryScroll()) clearInterval(poll); }, 300);
+        setTimeout(function () { observer.disconnect(); clearInterval(poll); }, 10000);
+      }
     }
 
     if (lazy && window.__commentsWhenNear) window.__commentsWhenNear(host, load);

@@ -113,3 +113,29 @@ describe('页脚内容居中，避开左下角的桌宠（ISSUE-009 I1）', () =
     expect(get('(max-width: 640px)', '.footer-inner', 'align-items')).toBe('flex-start');
   });
 });
+
+describe('手机页头的三个按钮靠右（ISSUE-013 E4）', () => {
+  it('640px 及以下由 .nav-actions 自己推到右边（.nav-links 在这里是隐藏的）', () => {
+    expect(get('(max-width: 640px)', '.nav-links', 'display')).toBe('none');
+    expect(get('(max-width: 640px)', '.nav-actions', 'margin-left')).toBe('auto');
+  });
+
+  it('只写在这个断点里：写到外面，641px 以上会和导航链接平分空隙', () => {
+    const others = rules.filter((r) => r.selector === '.nav-actions' && r.media !== '(max-width: 640px)' && /margin(-left)?\s*:/.test(r.body));
+    expect(others).toEqual([]);
+    expect(get(null, '.nav-links', 'margin-left')).toBe('auto');
+  });
+});
+
+describe('系列标记和分类之间有间距（ISSUE-013 E7）', () => {
+  const src = readFileSync(join(import.meta.dirname, '..', 'pages', 'blog', '[...slug].astro'), 'utf-8');
+  const style = parseCss(src.match(/<style>([\s\S]*?)<\/style>/)![1]);
+
+  it('系列标记右边留 12px', () => {
+    expect(valueOf(style, null, '.series-banner', 'margin')).toBe('0 12px 10px 0');
+  });
+
+  it('分类不拆行：只加间距的话，窄屏上「教程」两个字会被拆到两行', () => {
+    expect(valueOf(style, null, '.category', 'white-space')).toBe('nowrap');
+  });
+});
