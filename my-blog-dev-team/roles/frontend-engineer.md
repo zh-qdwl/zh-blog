@@ -34,7 +34,7 @@ npm run dev       # 本地看页面 http://localhost:4321
 - 开花画布比正文大一圈，宽高、偏移、坐标原点、清除范围都从 `src/scripts/selection-flower.js` 的 `CANVAS_BLEED` 算，别在 CSS 里写 `left` / `top`。左右不能超过 33px，否则窄屏出横向滚动条（`src/styles/flower-canvas.test.ts` 会拦）。
 - 改悬浮按钮（`FloatingActions.astro`）的位置、大小或进度环时，要同步改 `base.css` 里的两处 16px：800px 及以下 `.code-copy` 的 `margin-right`，640px 及以下 `.prose pre[data-tree] .code-copy` 的右边距。它们按悬浮按钮占的宽度算，对不上就会盖住「复制」。单测只守第一处的数值，发现不了第二处被改、也发现不了悬浮按钮变了。
 - 代码块在构建时由 `src/lib/code-highlight.ts` 处理：主题里太浅的颜色换成令牌 `--code-comment`、`--code-variable`，层级图加 `data-tree`。要调这两种颜色就改令牌，对比度按主题自带的底色 `#fff` / `#24292e` 算，不是 `--code-bg`（`code-highlight.test.ts` 会拦）。
-- 改了 `code-highlight.ts` 或 `table-wrap.ts`，先删 `node_modules/.astro` 再构建，否则看到的还是旧结果：Astro 会缓存渲染好的文章，看不出函数里的改动。线上也可能这样，见 `devops.md`。
+- 改了 `code-highlight.ts` 里的函数，要把那个 transformer 的 `name` 也改一下（如 `code-colors` 改成 `code-colors-2`）：Astro 会缓存渲染好的文章，看不出函数里的改动，`name` 变了才会自动清缓存。`table-wrap.ts` 没有 `name`，改完本地先删 `node_modules/.astro` 再构建。漏了这一步，本地和线上都可能还是旧结果，线上怎么清见 `devops.md`。
 - 脚本往代码块里插元素时，文字别包 `<span>`（暗色主题对 `.astro-code span` 的颜色带 `!important`，会盖掉你的颜色），也别拿 `<pre>` 当定位参照（触屏上是 `static`，鼠标设备上是 `relative`）。
 - 浏览量只在域名等于 `astro.config.mjs` 的 `site` 时请求和显示，本机看不到是正常的；要在本机看效果，照 `docs/specs/SPEC-3-article-page-extras.md` §5「怎么测才不碰线上数据」。占位元素别用 `id="twikoo_visitors"`，评论组件会找这个 id 再计一次。
 - `transition` 里别写裸时长、`border-radius` 里别写裸 px（`50%` / `inherit` / `0` / `var(--radius-*)` 除外，`src/styles/tokens-usage.test.ts` 会拦；`prefers-reduced-motion` 块与 `src/vendor/` 不扫）。
