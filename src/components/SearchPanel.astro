@@ -165,7 +165,7 @@
       return indexPromise;
     }
 
-    function score(post, q) {
+    function scoreWord(post, q) {
       let s = 0;
       if (post.title.toLowerCase().includes(q)) s += 10;
       if (post.tags.some((t) => t.toLowerCase().includes(q))) s += 5;
@@ -173,6 +173,17 @@
       if (post.description.toLowerCase().includes(q)) s += 3;
       if (post.text.toLowerCase().includes(q)) s += 1;
       return s;
+    }
+
+    // 按空格拆成几个词（\s 也包括全角空格）：每个词都命中才算，得分相加；有一个没命中就是 0
+    function score(post, q) {
+      let total = 0;
+      for (const word of q.split(/\s+/)) {
+        const s = scoreWord(post, word);
+        if (!s) return 0;
+        total += s;
+      }
+      return total;
     }
 
     function render() {

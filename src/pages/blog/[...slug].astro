@@ -142,7 +142,7 @@ const articleLd = {
         ) : (
           <div class="nav-card is-empty" aria-hidden="true">
             <span class="nav-label">← 上一篇</span>
-            <span class="nav-title">{series ? '已是系列第一篇' : '已是最新一篇'}</span>
+            <span class="nav-title">{series ? '已是系列第一篇' : '前面没有了'}</span>
           </div>
         )}
         {next ? (
@@ -153,7 +153,7 @@ const articleLd = {
         ) : (
           <div class="nav-card is-empty is-next" aria-hidden="true">
             <span class="nav-label">下一篇 →</span>
-            <span class="nav-title">{series ? '已是系列最后一篇' : '没有更早的文章了'}</span>
+            <span class="nav-title">{series ? '已是系列最后一篇' : '后面没有了'}</span>
           </div>
         )}
       </nav>
@@ -194,6 +194,8 @@ const articleLd = {
     margin-bottom: 32px;
   }
   .category {
+    /* 不拆行：否则窄屏上「教程」两个字会一个在系列标记右边、一个掉到下一行 */
+    white-space: nowrap;
     font-size: 0.85rem;
     color: var(--link);
   }
@@ -246,7 +248,8 @@ const articleLd = {
     display: inline-flex;
     align-items: baseline;
     gap: 10px;
-    margin-bottom: 10px;
+    /* 右边 12px：和后面的分类隔开 */
+    margin: 0 12px 10px 0;
     padding: 6px 14px;
     border: 1px solid var(--border);
     border-radius: var(--radius);

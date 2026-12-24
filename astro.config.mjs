@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import { collectLastmods } from './src/lib/lastmods';
 import { rehypeTableWrap } from './src/lib/table-wrap';
+import { codeTransformers } from './src/lib/code-highlight';
 
 // 站点地址用于生成 RSS、站点地图和绝对链接（canonical / og:url）
 const SITE = 'https://blog.zhgyx.dpdns.org';
@@ -37,6 +38,8 @@ export default defineConfig({
         dark: 'github-dark',
       },
       wrap: true,
+      // 太浅的文字颜色换成令牌、层级图加标记（src/lib/code-highlight.ts，改完它要删 node_modules/.astro 再构建）
+      transformers: codeTransformers,
     },
   },
 });

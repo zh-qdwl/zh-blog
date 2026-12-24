@@ -37,6 +37,25 @@
   min-height: 190px;
 }
 
+/* 评论脚本取不到时的提示，由 CommentsTwikoo.astro 切换显示。
+   高度与 .comments-mount 的占位一样，换过来时下面的内容不会跟着跳。 */
+.comments-fail {
+  min-height: 190px;
+}
+.comments-fail .comments-hint {
+  margin-bottom: 12px;
+}
+/* 按钮默认不继承字体和行高，不写的话只有 36px 高，手机上不够 40px */
+.comments-retry {
+  margin-bottom: 16px;
+  font-family: inherit;
+  line-height: inherit;
+}
+/* 点「重新加载」后焦点会移到整个评论区，只是给键盘一个落脚点，不画焦点框 */
+.comments:focus {
+  outline: none;
+}
+
 /* ===== 以下是三方 widget 的外观映射 =====
    目标是让接进来的评论区看着像本站的一部分，而不是一块补丁。
    两个 provider 的处境完全不同，分两段处理。

@@ -7,7 +7,9 @@ tags: ['部署', 'Cloudflare']
 featured: true
 ---
 
-这个博客是纯静态站点，最适合部署在 Cloudflare Pages 上：全球 CDN、免费额度充足、推送代码自动上线。
+> 本站现在用的是 Cloudflare Workers Builds。这篇讲的是 Cloudflare Pages，是另一种部署方式。
+
+纯静态的博客很适合部署在 Cloudflare Pages 上：全球 CDN、免费额度充足、推送代码自动上线。
 
 ## 核心思路
 
