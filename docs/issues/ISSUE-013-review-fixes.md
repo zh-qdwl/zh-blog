@@ -1,7 +1,7 @@
 ---
 id: ISSUE-013
 title: 全站体检查出的 7 处错误，一次修掉
-status: verified
+status: closed
 owner: leader-my-blog-A班
 涉及: [my-blog]
 负责人: zhanghao
