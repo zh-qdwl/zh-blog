@@ -33,6 +33,7 @@ src/
                         #（评论线路径归一化 + 评论配置必填字段校验）这类纯函数
 ├── build/              # 只在构建时运行的插件：表格容器、代码高亮、站点地图的更新日期
 ├── scripts/            # 客户端交互小脚本（卡片光晕、加载点、划词小花、代码复制）
+│   └── pet/           # 左下角桌宠：widget 入口、kuro 打字猫、panel 控制面板
 ├── vendor/             # 第三方引擎（kurocat 桌宠，含 LICENSE）
 ├── pages/              # 路由页面，见下方「页面路由」
 └── styles/             # tokens（配色变量）/ base（重置与排版）/ layout（网格与断点）
@@ -53,7 +54,7 @@ astro.config.mjs      # 站点地址 site、集成配置
 | `src/consts.ts`、`src/data/`（下面叫「配置与内容」） | 站点配置、手写的内容清单和它们的类型 | 只能互相引用 |
 | `src/lib/` | 计算和判断，不碰浏览器和文件。只有 `posts.ts`、`activity.ts` 可以读内容集合 | 配置与内容、`lib` |
 | `src/build/` | 只在构建时运行的插件，可以用 `node:` 模块 | `lib`、`build` |
-| `src/scripts/` | 只在浏览器里运行的代码 | `lib`、`scripts` |
+| `src/scripts/` | 只在浏览器里运行的代码。只有 `pet/kuro.ts` 可以引用 `vendor` 里的打字猫引擎，选中打字猫才下载 | `lib`、`scripts` |
 | `src/components/` | 界面 | 配置与内容、`lib`、`scripts`、`components` |
 | `src/layouts/` | 页面骨架 | 同上，加 `layouts`、`styles` |
 | `src/pages/` | 路由。只有文章页可以从 `astro:content` 引用 `render` | 配置与内容、`lib`、`scripts`、`components`、`layouts` |

@@ -9,7 +9,7 @@
 //   - 叫回桌宠只有键盘激活（click detail === 0）才把焦点交给面板首项。
 
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   PET_OPEN_DELAY_MS,
@@ -18,6 +18,14 @@ import {
 } from './pet-panel';
 
 const WIDGET_PATH = join(import.meta.dirname, '..', 'components', 'ModelWidget.astro');
+const PET_DIR = join(import.meta.dirname, '..', 'scripts', 'pet');
+const PET_FILES = readdirSync(PET_DIR).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+
+/** 桌宠的全部源码：组件，加上 src/scripts/pet/ 里的脚本（当成组件里的一段 <script> 接在后面） */
+function readWidgetSource(): string {
+  const scripts = PET_FILES.map((f) => readFileSync(join(PET_DIR, f), 'utf-8')).join('\n');
+  return `${readFileSync(WIDGET_PATH, 'utf-8')}\n<script>\n${scripts}\n</script>\n`;
+}
 
 /** 自检可用的合法延迟范围（设计师口径：展开延迟 100–150ms、收起 160ms） */
 function isPlausibleOpenDelay(ms: number): boolean {
@@ -168,10 +176,15 @@ describe('ModelWidget 面板状态机守卫（源扫描）', () => {
     expect(hits3.length, '自检：叫回桌宠无条件 focus 必须判违规').toBeGreaterThan(0);
   });
 
-  it('src/components/ModelWidget.astro 通过状态机守卫（无 :focus-within / 用 data-panel / 有延迟与模态）', () => {
-    const src = readFileSync(WIDGET_PATH, 'utf-8');
+  it('防空扫：组件引用了 src/scripts/pet/widget，三个脚本文件都读到了', () => {
+    expect(readFileSync(WIDGET_PATH, 'utf-8')).toContain("import '../scripts/pet/widget'");
+    expect(PET_FILES).toEqual(expect.arrayContaining(['kuro.ts', 'panel.ts', 'widget.ts']));
+  });
+
+  it('桌宠的组件和脚本通过状态机守卫（无 :focus-within / 用 data-panel / 有延迟与模态）', () => {
+    const src = readWidgetSource();
     const violations = checkWidgetSource(src);
-    expect(violations, `ModelWidget.astro 未通过面板状态机守卫：\n- ${violations.join('\n- ')}`).toEqual([]);
+    expect(violations, `ModelWidget.astro 或 src/scripts/pet/ 未通过面板状态机守卫：\n- ${violations.join('\n- ')}`).toEqual([]);
     // 正向确认守卫真正看到了脚本里的状态机要素（防空扫）
     expect(src).toContain('PET_OPEN_DELAY_MS');
     expect(src).toContain('PET_CLOSE_DELAY_MS');
@@ -236,10 +249,10 @@ describe('ISSUE-009 I1 桌宠始终显示守卫（源扫描 + 自检）', () => 
     expect(petYieldLeftovers(onlyComments)).toEqual([]);
   });
 
-  it('src/components/ModelWidget.astro 里没有让位的残留', () => {
-    const src = readFileSync(WIDGET_PATH, 'utf-8');
+  it('桌宠的组件和脚本里没有让位的残留', () => {
+    const src = readWidgetSource();
     const leftovers = petYieldLeftovers(src);
-    expect(leftovers, `ModelWidget.astro 又出现了让位代码：\n- ${leftovers.join('\n- ')}`).toEqual([]);
+    expect(leftovers, `ModelWidget.astro 或 src/scripts/pet/ 又出现了让位代码：\n- ${leftovers.join('\n- ')}`).toEqual([]);
     // 防空扫：确实读到了桌宠组件
     expect(src).toContain('id="pet-widget"');
   });

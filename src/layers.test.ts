@@ -39,7 +39,7 @@ const EXCEPTIONS: { file: string; may: 'astro:content' | 'vendor'; names?: strin
   { file: 'src/lib/posts.ts', may: 'astro:content', why: '读取文章' },
   { file: 'src/lib/activity.ts', may: 'astro:content', why: '读取网站动态' },
   { file: 'src/pages/blog/[...slug].astro', may: 'astro:content', names: ['render'], why: '把文章渲染成网页' },
-  { file: 'src/components/ModelWidget.astro', may: 'vendor', why: '暂时放行：桌宠脚本搬到 src/scripts/pet/ 后去掉' },
+  { file: 'src/scripts/pet/kuro.ts', may: 'vendor', why: '选中打字猫才下载引擎' },
 ];
 
 /** 两段打包脚本共用一个文件，Astro 会把它们从页面里拆成外部 .js，脚本就要晚一步才运行
@@ -373,7 +373,7 @@ describe('分层检查：真实的代码', () => {
     const scriptRefs = (file: string) => sectionsOf(file, REAL[file]).filter((s) => s.script).flatMap((s) => refsOf(s.code));
     // 文章页有一个自闭合的 <script … />，写得不对会把后面真正的脚本漏掉
     expect(scriptRefs('src/pages/blog/[...slug].astro')).toEqual(['../../scripts/selection-flower.js', '../../scripts/code-copy']);
-    expect(scriptRefs('src/components/ModelWidget.astro')).toContain('../lib/pet-panel');
+    expect(scriptRefs('src/components/ModelWidget.astro')).toEqual(['../scripts/pet/widget']);
   });
 
   it('例外都还用得着：用不着了就从 EXCEPTIONS 里删掉', () => {

@@ -12,18 +12,21 @@
 // - 动态-only 标签：`<script>` 里 `createElement('tag')`，减去模板区出现过的 `<tag`；
 // - 二者在 `<style>`（跳过 `is:inline`）的选择器里出现、又不在 `:global(...)` 内 → 失败。
 //
+// 脚本引用的 `src/scripts/` 文件（桌宠、代码复制等）也算进来，它们造的节点同样没有作用域属性。
+//
 // 关于 `classList.add / remove / toggle`：**不计入**动态-only 类名。它们改的是页面里
 // 已经渲染出来的节点（模板里的静态元素本来就带作用域属性，作用域样式照样命中），
 // 例如 ModelWidget 的 `.pet-btn.is-loading`、FriendInfoCode 的 `.is-active`；
 // 真正会失配的是「JS 新建、从未经过模板」的节点，其类名来自 `className =` / innerHTML。
 
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 
 const __dirname = import.meta.dirname;
 const SRC_ROOT = join(__dirname, '..');
 const VENDOR_DIR = join(SRC_ROOT, 'vendor');
+const SCRIPTS_DIR = join(SRC_ROOT, 'scripts');
 
 /** 递归收集 src 下所有 .astro 文件（排除 src/vendor） */
 function collectAstroFiles(dir: string): string[] {
@@ -210,14 +213,35 @@ function findViolations(styleCss: string, dynClasses: Set<string>, dynTags: Set<
   return out;
 }
 
-/** 对一个 .astro 源文件跑完整分析 */
-function analyzeSource(src: string): {
+/** 顺着 import 找出这些脚本用到的 src/scripts/ 文件，返回它们的路径 */
+function importedScripts(codes: string[], fromDir: string, seen = new Set<string>()): Set<string> {
+  for (const code of codes) {
+    for (const m of code.matchAll(/\b(?:import|from)\s*\(?\s*(['"])(\.[^'"]+)\1/g)) {
+      const base = join(fromDir, m[2]);
+      const file = ['', '.ts', '.js'].map((ext) => base + ext).find((f) => /\.(ts|js)$/.test(f) && existsSync(f));
+      if (!file || !file.startsWith(SCRIPTS_DIR) || seen.has(file)) continue;
+      seen.add(file);
+      importedScripts([readFileSync(file, 'utf-8')], dirname(file), seen);
+    }
+  }
+  return seen;
+}
+
+/** 分析一个真实的 .astro 文件，连同它的脚本引用的 src/scripts/ 文件 */
+function analyzeFile(file: string) {
+  const src = readFileSync(file, 'utf-8');
+  const imported = importedScripts(extractBlocks(src, 'script'), dirname(file));
+  return { imported, ...analyzeSource(src, [...imported].map((f) => readFileSync(f, 'utf-8'))) };
+}
+
+/** 对一个 .astro 源文件跑完整分析；importedCode 是它的脚本引用的文件内容 */
+function analyzeSource(src: string, importedCode: string[] = []): {
   dynClasses: Set<string>;
   dynTags: Set<string>;
   violations: Violation[];
 } {
   const styles = extractBlocks(src, 'style');
-  const scripts = extractBlocks(src, 'script');
+  const scripts = [...extractBlocks(src, 'script'), ...importedCode];
   const tpl = templateOf(src);
   const dynClasses = dynamicClasses(scripts, tpl);
   const dynTags = dynamicTags(scripts, tpl);
@@ -286,13 +310,24 @@ describe('Astro 作用域样式不能落到动态创建的节点上', () => {
     for (const t of ['a', 'li', 'span']) expect(dynTags.has(t), `应识别动态-only 标签 ${t}`).toBe(true);
   });
 
+  it('自检：脚本搬到别的文件里，造的节点照样要查；桌宠的三个文件都读到了', () => {
+    const moved = LEGACY_SAMPLE.replace(/<script>[\s\S]*<\/script>/, "<script>import '../scripts/x';</script>");
+    expect(analyzeSource(moved).violations).toEqual([]);
+    const hits = analyzeSource(moved, extractBlocks(LEGACY_SAMPLE, 'script')).violations.map((v) => `${v.kind}:${v.name}`);
+    expect(hits).toEqual(['tag:a', 'class:t']);
+
+    const pet = analyzeFile(join(SRC_ROOT, 'components', 'ModelWidget.astro'));
+    const names = [...pet.imported].map((f) => relative(SCRIPTS_DIR, f).replaceAll('\\', '/')).sort();
+    expect(names).toEqual(['pet/kuro.ts', 'pet/panel.ts', 'pet/widget.ts']);
+  });
+
   it('src/**/*.astro（排除 vendor）里，动态节点没有落入非 :global(...) 的作用域选择器', () => {
     const files = collectAstroFiles(SRC_ROOT);
     expect(files.length, '应能扫到 .astro 文件').toBeGreaterThan(0);
     expect(files.some((f) => f.endsWith('SearchPanel.astro')), '扫描集应包含 SearchPanel.astro').toBe(true);
 
     for (const file of files) {
-      const { violations } = analyzeSource(readFileSync(file, 'utf-8'));
+      const { violations } = analyzeFile(file);
       const detail = violations.map((v) => `${v.kind}:${v.name}（选择器：${v.selector}）`).join('；');
       expect(
         violations,
