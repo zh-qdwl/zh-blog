@@ -1,9 +1,8 @@
 // T2（ISSUE-004）：构建期把 markdown 表格包进横向滚动容器。
 //
 // 为什么：`.prose table { width: 100% }` 在 375px 窄屏会被压到正文宽（~311px），
-// 3 列表格每列 ~95px、扣掉 th/td padding 后只剩 ~70px 内容宽 → 中文折成 2–4 字/行
-// （如 /blog/pocket-tools/ 的「OCR 图片转文字」）。包一层可横向滚动的容器后，
-// 窄屏表格保持可读列宽、由容器内部滚，页面本身不横向溢出。
+// 3 列表格每列 ~95px、扣掉 th/td padding 后只剩 ~70px 内容宽 → 中文折成 2–4 字/行。
+// 包一层可横向滚动的容器后，窄屏表格保持可读列宽、由容器内部滚，页面本身不横向溢出。
 //
 // 插件只处理 hast 树里的 `table` 元素：就地替换为
 //   <div class="table-scroll" tabindex="0" role="region" aria-label="表格（可横向滚动）"><table>…</table></div>
