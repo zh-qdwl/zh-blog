@@ -1,0 +1,6 @@
+# 旧网址跳转，Cloudflare 部署时读取，本机预览不生效。
+# 每行一条：旧网址 新网址 状态码。注释单独成行。
+# 文章《REST 接口容易记错的五处》上线后从 rest-api-errata 改名为 rest-api-pitfalls，
+# 已经发出去的旧链接要继续能打开。带斜杠和不带斜杠算两个网址，所以各写一条。
+/blog/rest-api-errata /blog/rest-api-pitfalls/ 301
+/blog/rest-api-errata/ /blog/rest-api-pitfalls/ 301
