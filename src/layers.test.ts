@@ -3,7 +3,9 @@
 //
 // 查哪些：src/ 下的 .ts、.js、.mjs、.astro 和 astro.config.mjs。单测不查，但别的文件不能引用单测。
 // .astro 把开头的代码和每段打包脚本分开查；is:inline 的脚本不能引用别的文件，跳过。
-// 查不到的：import.meta.glob 和拼出来的路径。
+// 查不到的：
+//   - import.meta.glob。现在只有 PlaceList.astro 读照片、引擎读音效在用；
+//   - new URL('…', import.meta.url)、.astro 模板里直接写的 import()、--- 前面有注释的 .astro 文件。现有代码里都没有。
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -56,27 +58,49 @@ const isTest = (file: string) => /\.test\.ts$/.test(file);
 const isLocal = (spec: string) => /^(\.{1,2})?(\/|$)/.test(spec);
 const allowed = (file: string, may: string) => EXCEPTIONS.find((e) => e.file === file && e.may === may);
 
-/** 一段代码引用了什么：静态引用、动态 import()、typeof import() 都算 */
+const parse = (code: string) => ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest, true);
+
+/** 一段代码引用了什么：静态引用、动态 import()、typeof import() 都算。
+ *  不用 ts.preProcessFile：它漏掉 export * as x from，代码里有带反引号的正则时，后面的引用也全漏 */
 function refsOf(code: string): string[] {
-  return [...new Set(ts.preProcessFile(code, true, true).importedFiles.map((f) => f.fileName))];
+  const out = new Set<string>();
+  const visit = (n: ts.Node): void => {
+    let from: ts.Node | undefined;
+    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) from = n.moduleSpecifier;
+    else if (ts.isExternalModuleReference(n)) from = n.expression;
+    else if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument)) from = n.argument.literal;
+    else if (ts.isCallExpression(n) && (n.expression.kind === ts.SyntaxKind.ImportKeyword || n.expression.getText() === 'require')) from = n.arguments[0];
+    // 拼出来的路径没法查，把原文交给 check 报错
+    if (from) out.add(ts.isStringLiteralLike(from) ? from.text : from.getText());
+    ts.forEachChild(n, visit);
+  };
+  visit(parse(code));
+  return [...out];
 }
 
-/** 真正运行时的引用：先转成 JS，只当类型用的引用会消失 */
-function runtimeRefsOf(code: string): string[] {
-  const compilerOptions = { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext };
-  return refsOf(ts.transpileModule(code, { compilerOptions }).outputText);
+/** 转成浏览器里运行的 JS：import type 会消失，别的引用都留着（和本仓的 verbatimModuleSyntax 一致） */
+function toJs(code: string): string {
+  const compilerOptions = { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: true };
+  return ts.transpileModule(code, { compilerOptions }).outputText;
+}
+
+/** 静态引用了什么，不含 import()：打包时会直接并进这个文件 */
+function staticRefsOf(code: string): string[] {
+  return parse(toJs(code)).statements.flatMap((s) => ((ts.isImportDeclaration(s) || ts.isExportDeclaration(s)) && s.moduleSpecifier ? [(s.moduleSpecifier as ts.StringLiteral).text] : []));
 }
 
 /** 从某个包里引用了哪些名字；整包引用、默认引用记作 * */
 function namesFrom(code: string, spec: string): string[] {
-  const file = ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest);
-  return file.statements.flatMap((s) => {
+  return parse(code).statements.flatMap((s) => {
     if (!ts.isImportDeclaration(s) || (s.moduleSpecifier as ts.StringLiteral).text !== spec) return [];
     const named = s.importClause?.namedBindings;
     if (s.importClause?.name || !named || !ts.isNamedImports(named)) return ['*'];
     return named.elements.map((e) => (e.propertyName ?? e.name).text);
   });
 }
+
+/** 打包脚本的 src 指向哪个文件。除了 src 以外还有别的属性（is:inline、type…），Astro 就不打包 */
+const bundledSrc = (attrs: string) => /^src\s*=\s*(["'])(.*?)\1\s*\/?$/.exec(attrs)?.[2];
 
 /** 标签的 > 在哪。属性值里的 > 不算，例如 set:html={a > b} */
 function tagEnd(src: string, from: number): number {
@@ -110,17 +134,15 @@ function sectionsOf(file: string, src: string): Section[] {
       const gt = tagEnd(src, re.lastIndex);
       attrs = src.slice(re.lastIndex, gt).trim();
       re.lastIndex = bodyAt = gt + 1;
+      const from = m[1] === 'script' && bundledSrc(attrs);
+      if (from) out.push({ script: true, code: `import ${JSON.stringify(from)};` });
       if (attrs.endsWith('/')) continue; // 自闭合，没有正文，别把后面真正的脚本吞掉
       close = `</${m[1]}>`;
     }
     const end = src.indexOf(close, bodyAt);
     if (end === -1) break;
     re.lastIndex = end + close.length;
-    if (m[1] !== 'script') continue;
-    // 除了 src 以外还有别的属性（is:inline、type…），Astro 就不打包
-    const from = /^src\s*=\s*(["'])(.*?)\1$/.exec(attrs)?.[2];
-    if (from) out.push({ script: true, code: `import ${JSON.stringify(from)};` });
-    else if (!attrs) out.push({ script: true, code: src.slice(bodyAt, end) });
+    if (m[1] === 'script' && !attrs) out.push({ script: true, code: src.slice(bodyAt, end) });
   }
   return out;
 }
@@ -179,7 +201,7 @@ function check(files: Files, others: string[] = [], packages: string[] = ['astro
             if (!ok) bad.push(`${who} 引用了 astro:content：读取内容集合只在 src/lib/posts.ts、src/lib/activity.ts`);
             else if (extra.length) bad.push(`${who} 从 astro:content 引用了 ${extra.join('、')}：这里只能用 ${ok.names!.join('、')}`);
           } else if (!spec.startsWith('astro:') && !packages.some((p) => spec === p || spec.startsWith(`${p}/`))) {
-            bad.push(`${who} 引用了 ${spec}：不是文件，package.json 里也没有这个包`);
+            bad.push(`${who} 引用了 ${spec}：不是文件，package.json 里也没有这个包（拼出来的路径没法查，请直接写明）`);
           }
           continue;
         }
@@ -193,7 +215,10 @@ function check(files: Files, others: string[] = [], packages: string[] = ['astro
         if (target.startsWith('src/assets/')) continue; // 图片之类的资源，不是代码，不分层
         const to = layerOf(target)?.name;
         if (to && may.includes(to)) continue;
-        if (to === 'vendor' && allowed(file, 'vendor')) continue;
+        if (to === 'vendor' && allowed(file, 'vendor')) {
+          if (staticRefsOf(code).includes(spec)) bad.push(`${who} 静态引用了 ${target}：引擎只能用 import() 引用，否则打开任何一页都会下载`);
+          continue;
+        }
         bad.push(`${who} 引用了 ${target}：这里只能引用 ${may.join('、') || 'Astro 自己的包'}`);
       }
     }
@@ -202,7 +227,7 @@ function check(files: Files, others: string[] = [], packages: string[] = ['astro
     sections.filter((s) => s.script).forEach(({ code }, i) => {
       const seen = new Set<string>();
       const follow = (from: string, text: string) => {
-        for (const spec of runtimeRefsOf(text).filter(isLocal)) {
+        for (const spec of refsOf(toJs(text)).filter(isLocal)) {
           const target = resolve(from, spec, known);
           if (!target || seen.has(target)) continue;
           seen.add(target);
@@ -214,9 +239,9 @@ function check(files: Files, others: string[] = [], packages: string[] = ['astro
     });
 
     if (layer.name !== 'vendor') {
-      const names = src.matchAll(/\b(?:window|globalThis|self)(?:\s+as\s+[^)]*\))?\s*(?:\??\.\s*|(?:\?\.)?\[\s*['"`])(__\w+)/g);
-      for (const name of new Set([...names].map((m) => m[1]))) {
-        if (!registered.has(name)) bad.push(`${file} 用了 window.${name}：没有登记在 src/env.d.ts 的 Window 里`);
+      // 取到 window 的写法太多，认不全，所以凡是双下划线开头的名字都要登记
+      for (const name of new Set(src.match(/(?<![\w$])__[a-zA-Z]\w*/g))) {
+        if (!registered.has(name)) bad.push(`${file} 用了 ${name}：没有登记在 src/env.d.ts 的 Window 里（双下划线开头的名字只给 window 用）`);
       }
     }
   }
@@ -288,10 +313,32 @@ describe('分层检查：自检（造出来的代码，每一种都要报错并�
     only({ 'src/scripts/pet/a.ts': "const e = () => import('../../vendor/cat/engine');", 'src/vendor/cat/engine.ts': '' }, /^src\/scripts\/pet\/a\.ts 引用了 src\/vendor\/cat\/engine\.ts/);
   });
 
+  it('kuro.ts 只能用 import() 引用引擎：静态引用的，打开任何一页都会下载', () => {
+    const kuro = (code: string) => ({ 'src/scripts/pet/kuro.ts': code, 'src/vendor/cat/engine.ts': '' });
+    const dynamic = "let t: import('../../vendor/cat/engine').T; const load = () => import('../../vendor/cat/engine');";
+    expect(check(kuro(`import type { T } from '../../vendor/cat/engine'; ${dynamic}`))).toEqual([]);
+    for (const code of ["import { E } from '../../vendor/cat/engine'; new E();", "import '../../vendor/cat/engine';", "export * from '../../vendor/cat/engine';"]) {
+      only(kuro(`${code} ${dynamic}`), /^src\/scripts\/pet\/kuro\.ts 静态引用了 src\/vendor\/cat\/engine\.ts/);
+    }
+  });
+
+  it('各种引用的写法都认得，前面有带反引号的正则也不漏', () => {
+    const card = '../components/Card.astro';
+    for (const code of [`import '${card}';`, `export * from '${card}';`, `export * as x from '${card}';`, `export { x } from '${card}';`, `const x = () => import('${card}');`, `import x = require('${card}');`]) {
+      only({ 'src/lib/a.ts': code, 'src/components/Card.astro': '' }, /^src\/lib\/a\.ts 引用了 src\/components\/Card\.astro/);
+      only({ 'src/lib/a.ts': `const re = /\`/g;\n${code}`, 'src/components/Card.astro': '' }, /^src\/lib\/a\.ts 引用了 src\/components\/Card\.astro/);
+    }
+    only({ 'src/lib/a.ts': 'const x = (n: string) => import(`../components/${n}.astro`);' }, /^src\/lib\/a\.ts 引用了 .*拼出来的路径/);
+  });
+
   it('组件的打包脚本只能引用 lib 和 scripts，开头的代码照组件的规则', () => {
     const card = "---\nimport { SITE } from '../consts';\n---\n<script>\n  import { SITE } from '../consts';\n</script>\n";
     only({ 'src/components/Card.astro': card, 'src/consts.ts': '' }, /^src\/components\/Card\.astro 的打包脚本 引用了 src\/consts\.ts/);
-    only({ 'src/components/Card.astro': '<script src="../build/b.ts"></script>', 'src/build/b.ts': '' }, /^src\/components\/Card\.astro 的打包脚本 引用了 src\/build\/b\.ts/);
+    for (const tag of ['<script src="../build/b.ts"></script>', '<script src="../build/b.ts" />', "<script src='../build/b.ts'/>"]) {
+      only({ 'src/components/Card.astro': tag, 'src/build/b.ts': '' }, /^src\/components\/Card\.astro 的打包脚本 引用了 src\/build\/b\.ts/);
+    }
+    // 有别的属性就不打包，不查
+    expect(check({ 'src/components/Card.astro': '<script is:inline src="/x.js" />\n<script type="module" src="/x.js" />' })).toEqual([]);
   });
 
   it('不该读内容集合的文件读了；文章页除了 render 还引用别的；build 以外的文件用 node:', () => {
@@ -316,8 +363,8 @@ describe('分层检查：自检（造出来的代码，每一种都要报错并�
 
   it('没登记的 window.__名字，几种写法都认；登记过的不报', () => {
     const env = { 'src/env.d.ts': 'interface Window { __ok?: () => void; }' };
-    for (const use of ['window.__bad = 1', "window['__bad']", '(window as any).__bad()', 'globalThis.__bad', 'window?.__bad']) {
-      only({ ...env, 'src/components/Card.astro': `<script is:inline>\n  window.__ok(); ${use};\n</script>` }, /^src\/components\/Card\.astro 用了 window\.__bad/);
+    for (const use of ['window.__bad = 1', "window['__bad']", '(window as any).__bad()', 'globalThis.__bad', 'window?.__bad', '(window as unknown as { __bad: () => void }).__bad()', 'const w = window; w.__bad()']) {
+      only({ ...env, 'src/components/Card.astro': `<script is:inline>\n  window.__ok(); ${use};\n</script>` }, /^src\/components\/Card\.astro 用了 __bad/);
     }
   });
 
@@ -348,11 +395,11 @@ describe('分层检查：自检（造出来的代码，每一种都要报错并�
   /* 由 <script> 生成 */
   .a { color: red; }
 </style>
-<script is:inline>
-  document.title = '跳过';
-</script>
 <script>
   import '../build/b';
+</script>
+<script is:inline>
+  document.title = '跳过';
 </script>
 `;
     only({ 'src/pages/p.astro': page, 'src/build/b.ts': '' }, /^src\/pages\/p\.astro 的打包脚本 引用了 src\/build\/b\.ts/);
