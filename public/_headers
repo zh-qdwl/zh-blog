@@ -1,8 +1,6 @@
-# Cloudflare Workers Builds 部署的 _headers，两个实测结论：
-# 1) 注释不能夹在头声明之间，会让该块后续的头失效
-# 2) 一个路径块里堆多个路径时，只有第一条头生效
-#    （例如 /a,/b,/c 共用一个块，只有 Cache-Control 生效）
-# 所以下面每个路径单独成块，块内头声明连续书写。
+# 响应头规则，Cloudflare 部署时读取，npm run dev 和 npm run preview 不生效。
+# 每个路径单独成块：几个路径挤在一块里，只有最后一个路径拿到这些头，前面的会被忽略。
+# 注释以 # 开头，单独成行，写在哪里都不影响规则。
 
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
