@@ -1,7 +1,7 @@
 ---
 id: ISSUE-014
 title: 梳理依赖关系，做分层解耦
-status: open
+status: fixed
 owner: leader-my-blog-A班
 涉及: [my-blog]
 负责人: zhanghao
