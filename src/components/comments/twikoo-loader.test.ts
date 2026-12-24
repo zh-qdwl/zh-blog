@@ -7,11 +7,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const CDN = 'https://cdn.example.com/twikoo.min.js';
+const HINT = '提示的第一句';
 const SRC = readFileSync(join(import.meta.dirname, 'CommentsTwikoo.astro'), 'utf-8');
 
 type FakeScript = { src: string; onload?: () => void; onerror?: () => void };
 class FakeEl {
   hidden = false;
+  textContent = '';
   focused = 0;
   clicks: (() => void)[] = [];
   constructor(private children: Record<string, FakeEl> = {}) {}
@@ -34,10 +36,17 @@ function boot({ dots = true } = {}) {
   const m = SRC.match(/<script is:inline define:vars=\{\{[^}]*\}\}>([\s\S]*?)<\/script>/);
   if (!m) throw new Error('CommentsTwikoo.astro 里没有找到加载脚本');
   const retry = new FakeEl();
-  const fail = new FakeEl({ '[data-comments-retry]': retry });
+  const hint = new FakeEl(); // 提示里的第一句
+  hint.textContent = HINT;
+  const status = new FakeEl(); // 给读屏播报用，平时是空的
+  const fail = new FakeEl({ '[data-comments-retry]': retry, '.comments-hint': hint });
   fail.hidden = true; // 模板里写着 hidden
   const host = new FakeEl();
-  const section = new FakeEl({ '[data-comments-fail]': fail, '[data-comments-retry]': retry });
+  const section = new FakeEl({
+    '[data-comments-fail]': fail,
+    '[data-comments-retry]': retry,
+    '[data-comments-status]': status,
+  });
   const scripts: FakeScript[] = [];
   const init = vi.fn();
   const loader = { shown: 0, destroyed: 0 };
@@ -61,7 +70,7 @@ function boot({ dots = true } = {}) {
     win, doc, { hash: '' }, Observer, CDN, 'https://env.example.com', '', '/guestbook/', false
   );
   return {
-    host, section, fail, retry, scripts, init, loader,
+    host, section, fail, retry, status, scripts, init, loader,
     /** 第 n 个脚本取到了（好的内容会挂上 window.twikoo） */
     arrive(n: number) {
       win.twikoo = { init };
@@ -188,6 +197,44 @@ describe('评论脚本加载（ISSUE-013 E2）', () => {
     p.arrive(0);
     expect(p.shows()).toBe('评论区');
     expect(p.init).toHaveBeenCalledTimes(1);
+  });
+
+  it('读屏播报：失败写入提示第一句，重试清空，再失败又写入，成功后为空', () => {
+    const p = boot();
+    expect(p.status.textContent).toBe('');
+    p.error(0);
+    expect(p.status.textContent).toBe(''); // 点阵还在，提示没出来就不念
+    vi.advanceTimersByTime(600);
+    expect(p.status.textContent).toBe(HINT);
+    p.retry.click();
+    expect(p.status.textContent).toBe('');
+    p.error(1);
+    vi.advanceTimersByTime(600);
+    expect(p.status.textContent).toBe(HINT);
+    p.retry.click();
+    p.arrive(2);
+    vi.advanceTimersByTime(20000);
+    expect(p.status.textContent).toBe('');
+  });
+
+  it('读屏播报：一次就取到时一直是空的；提示出来后脚本才迟到，也会清空', () => {
+    const a = boot();
+    a.arrive(0);
+    vi.advanceTimersByTime(20000);
+    expect(a.status.textContent).toBe('');
+    const b = boot();
+    vi.advanceTimersByTime(15000);
+    expect(b.status.textContent).toBe(HINT);
+    b.arrive(0);
+    expect(b.status.textContent).toBe('');
+  });
+
+  it('读屏播报的元素平时就在、是空的，放在 hidden 的提示外面；提示自己不带 role', () => {
+    const html = SRC.slice(SRC.indexOf('<section'), SRC.indexOf('</section>'));
+    expect(html).toContain('<p class="sr-only" role="status" data-comments-status></p>');
+    const failBox = html.slice(html.indexOf('<div class="comments-fail"'), html.indexOf('</div>', html.indexOf('<div class="comments-fail"')));
+    expect(failBox).toContain('data-comments-retry');
+    expect(failBox).not.toMatch(/role=|aria-live|data-comments-status/);
   });
 
   it('报错后、提示出来前脚本到了：不再出提示', () => {

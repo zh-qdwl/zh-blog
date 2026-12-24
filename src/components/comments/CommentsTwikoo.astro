@@ -29,6 +29,8 @@ const cdn = `https://cdn.jsdelivr.net/npm/twikoo@${TWIKOO_VERSION}/dist/twikoo.m
 // - 15 秒的计时不能靠点阵：留言页不显示点阵，靠它就永远不会出提示。
 // - 点「重新加载」后按钮会藏起来，焦点要移到 #comments（所以它有 tabindex="-1"），
 //   否则键盘用户再按 Tab 会跳回页面开头。
+// - 读屏靠 [data-comments-status] 念出提示。它要平时就在页面上、内容为空，出提示时才写字；
+//   role="status" 不能直接加在提示上，提示平时是 hidden，露出来时读屏不一定会念。
 ---
 
 <section id="comments" class="comments" aria-label="评论" tabindex="-1">
@@ -39,6 +41,7 @@ const cdn = `https://cdn.jsdelivr.net/npm/twikoo@${TWIKOO_VERSION}/dist/twikoo.m
     <p class="comments-hint">也可以直接找我：</p>
     <ContactLinks />
   </div>
+  <p class="sr-only" role="status" data-comments-status></p>
   <NoScriptNotice />
 </section>
 
@@ -49,6 +52,7 @@ const cdn = `https://cdn.jsdelivr.net/npm/twikoo@${TWIKOO_VERSION}/dist/twikoo.m
     if (!host || !section) return;
     const failBox = section.querySelector('[data-comments-fail]');
     const retryBtn = section.querySelector('[data-comments-retry]');
+    const statusEl = section.querySelector('[data-comments-status]');
 
     let started = false; // load() 只进一次
     let ready = false; // 评论已经初始化，之后来的脚本和报错都不管
@@ -89,6 +93,9 @@ const cdn = `https://cdn.jsdelivr.net/npm/twikoo@${TWIKOO_VERSION}/dist/twikoo.m
     function showFail(on) {
       if (failBox) failBox.hidden = !on;
       host.hidden = on;
+      // 让读屏念出提示第一句；文字从提示里取，不另写一份
+      const hint = on && failBox && failBox.querySelector('.comments-hint');
+      if (statusEl) statusEl.textContent = hint ? hint.textContent : '';
     }
 
     // 第 n 次没取到。已经初始化、或者又重试过了，就不算数
