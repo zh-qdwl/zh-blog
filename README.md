@@ -60,7 +60,7 @@ astro.config.mjs      # 站点地址 site、集成配置
 
 1. `src/consts.ts` —— 站点标题、你的名字、GitHub / 邮箱链接
 2. `astro.config.mjs` —— 把 `site` 改成你的正式网址
-3. `src/content/blog/` —— 删掉示例文章，写你自己的
+3. `src/content/blog/` —— 删掉现有文章，写你自己的
 
 ## 打开留言功能
 
@@ -153,7 +153,35 @@ astro.config.mjs      # 站点地址 site、集成配置
 
 ## 写新文章
 
-在 `src/content/blog/` 下新建 `.md` 文件即可，详见示例文章《如何写一篇新文章》。
+在 `src/content/blog/` 下新建 `.md` 文件，最上面写文章信息，下面用 Markdown 写正文：
+
+```md
+---
+title: 文章标题
+description: 一句话简介
+pubDate: 2026-08-10
+category: 教程
+tags: ['标签一', '标签二']
+---
+
+正文
+```
+
+字段定义在 `src/content.config.ts`，必填项漏了、写错了，构建会停下来报错；可选项的名字拼错不会报错，只是不生效。
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `title` | 是 | 文章标题 |
+| `description` | 是 | 简介，显示在文章列表里，也作为「摘要」显示在文章开头 |
+| `pubDate` | 是 | 发布日期，`YYYY-MM-DD` |
+| `updatedDate` | | 更新日期 |
+| `tags` | | 标签，可以有多个 |
+| `category` | | 分类，一篇只归一类；不填归到「未分类」 |
+| `series` | | 系列名。名字相同的文章归为一个系列，按发布日期从早到晚排；文章页顶部显示系列进度，底部的上一篇、下一篇只在系列内翻 |
+| `cover` | | 封面图路径，显示在列表卡片上；不填就不显示封面区 |
+| `pinned` | | 设为 `true` 时置顶，排在首页和列表页最前面，带「置顶」角标 |
+| `featured` | | 设为 `true` 时收进侧栏「作者精选」；一篇都没有时，这一栏不显示 |
+| `draft` | | 设为 `true` 时是草稿，不会发布 |
 
 文件名就是文章的网址。文章上线后再改文件名，要在 `public/_redirects` 里加上旧网址的跳转，带斜杠和不带斜杠各一条。
 
@@ -193,4 +221,4 @@ Markdown 表格照常写：构建时 rehype 插件 `src/lib/table-wrap.ts` 会�
 
 每次上线后的几十秒里，新旧两个版本会同时在线，页面引用的样式文件可能取不到（404）。这时页面会自动刷新：立刻一次，不行就等 3 秒、再等 8 秒，同一个样式文件最多 3 次；还取不到就停下，手动刷新即可。平时打开不会触发。脚本在 `src/layouts/BaseLayout.astro` 的 `<head>` 里。
 
-文章《把博客部署到 Cloudflare Pages》讲的是另一种部署方式，与本站现在用的不同。
+文章《用 Cloudflare Workers Builds 部署 Astro 博客》按官方文档写通用做法。本站的构建设置在 Cloudflare 后台，仓库里没有 Wrangler 配置文件，和文章里的写法不完全一样。
