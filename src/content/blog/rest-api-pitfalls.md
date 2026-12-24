@@ -1,193 +1,90 @@
 ---
-title: REST 接口容易记错的五处：401、PUT、重试、翻页和报错
-description: 401 不是「没有权限」，PUT 漏传一个字段等于不要它，POST 超时后不能直接再发一遍。对照 RFC 原文，把 REST 接口里容易记错的五处讲清楚，附两种翻页方式的实测对比。
+title: REST 风格的接口：资源、方法和状态码
+description: REST 是一种设计风格，不是协议。网址只说「是什么」，动作交给 HTTP 方法，结果交给状态码。这篇用一组图书接口，把这几件事串起来讲清楚。
 pubDate: 2026-12-24
 category: 教程
 tags: ['HTTP', 'API', '教程']
 ---
 
-权限不够，该返回 401 还是 403？请求超时了，能不能再发一次？这类问题答错了，客户端就会跟着做错事。这篇不重讲 REST 是什么，只挑影响最大的五处，对照 RFC 和官方文档讲清楚。
+同样是改一本书的书名，接口可以写成 `POST /updateBook?id=42`，也可以写成 `PATCH /books/42`。后一种就是 REST 风格。
+
+差别不在好不好看。前一种得查文档才知道它做什么；后一种，懂 HTTP 的人看一眼就能猜出大半。
 
 先给结论：
 
-- **401** 是没通过身份验证，没有权限是 403。
-- **PUT** 是用这份内容整个替换，不是「改几个字段」；资源不存在时还可以新建。
-- **重试**：GET、PUT、DELETE 可以自动重发，POST 和 PATCH 默认不行。
-- **翻页**：数据一直在变，或者要翻很深，就用游标，别用 `offset`。
-- **报错**：状态码之外，再给一份格式固定的说明。
+- **网址**只说是哪个东西，用名词。
+- **方法**说要对它做什么：取、建、换、改、删。
+- **状态码**说结果怎样。
+- 这三样都照 HTTP 本来的意思用，不自己发明。
 
-下面都用同一个图书接口举例。
+## 一、REST 是什么
 
-## 一、401 是「你是谁」，403 是「你不行」
+REST 是 Roy Fielding 2000 年在博士论文里提出的一种**架构风格**。它是一组设计上的约束，不是协议，也不是标准。
 
-401 很容易被当成「没有权限」，因为它的英文名就叫 Unauthorized（未授权）。
+写接口时，最常打交道的是一个概念和两条约束：
 
-RFC 9110 的定义是：请求**缺少有效的身份凭证**。没带令牌、令牌过期、令牌是伪造的，都属于 401。403 则是服务端看懂了请求，但拒绝执行，典型的情况是知道你是谁，而你的权限不够。
+- **资源**：凡是能起个名字的信息，都可以是资源，比如一本书、一批书、一次借阅。每个资源有自己的网址，客户端拿到的是它的一份「表示」，比如一段 JSON。
+- **统一接口**：不管什么资源，都用同一套方法操作。`GET` 用在图书上和用在读者上，意思一样。
+- **无状态**：每个请求都要带齐服务端需要的信息，不能指望服务端记得你上一步做了什么。
 
-分清它们，是因为客户端接下来要做的事不一样：
+Fielding 的要求其实更严：返回的内容里还应该带着链接，由链接告诉客户端下一步能做什么。他认为做不到这一点，就不能叫 REST。这篇不讲这一条，所以只说「REST 风格」。
 
-- 收到 **401**，换一份凭证再试：刷新令牌，或者跳到登录页。
-- 收到 **403**，拿同一份凭证重发没有意义，直接告诉用户不允许这样操作。
+## 二、网址只说「是什么」
 
-如果权限不够也返回 401，而前端见到 401 就刷新令牌，用户就会卡在「刷新、重发、又是 401」里出不来。
+HTTP 的设计目标之一，是把「哪个资源」和「要做什么」分开：前者看网址，后者主要看方法。所以网址里用名词，不写动作。下面左边把动作写进了网址，右边是 REST 风格：
 
-还有两点容易漏：
+- `POST /createBook` → `POST /books`
+- `GET /getBook?id=42` → `GET /books/42`
+- `POST /books/42/delete` → `DELETE /books/42`
 
-**返回 401 时必须带 `WWW-Authenticate` 响应头**，说明该用哪种方式验证身份：
+具体怎么起名，记住三点：
 
-```http
-HTTP/1.1 401 Unauthorized
-WWW-Authenticate: Bearer realm="books"
-```
+- **集合和单个**：`/books` 是全部图书，`/books/42` 是其中一本。集合用复数只是约定，HTTP 没有规定，整套接口统一就好。
+- **上下级**：用斜杠表示从属。`/books/42/reviews` 是这本书的全部书评，`/books/42/reviews/7` 是其中一条。
+- **不像增删改查的动作**：想一想它会留下什么。借书会留下一条借阅记录，那就把「借阅」当成资源，借书写成 `POST /loans`。
 
-**不想让对方知道资源存在，可以用 404 代替 403**，RFC 明确允许这样做。比如访问别人的私密书单，返回 403 就等于承认「确实有这份书单」。
+## 三、动作交给方法
 
-## 二、PUT 是整份替换，PATCH 是一份修改说明
-
-「PUT 改全部，PATCH 改一部分」不算错，但少说了两件会出事的。
-
-**PUT 里没写的字段，意思是「不要了」。** PUT 的语义是让资源变成请求里这个样子。书里原本有书名、作者、标签，只想改书名却发了 `{"title": "新书名"}`，按语义，作者和标签就该没了（服务端也可能因为缺了必填的内容，直接报错）。所以用 PUT 要先取到完整内容，改完整份发回去。
-
-**PATCH 的请求体不是「部分字段」，而是一份修改说明**，用的是哪种格式，要靠 `Content-Type` 讲明白。常见的有两种：
-
-| 格式 | `Content-Type` | 适合 |
+| 方法 | 做什么 | 重复发，效果一样吗 |
 |---|---|---|
-| JSON Merge Patch（RFC 7396） | `application/merge-patch+json` | 改对象里的几个字段，写法最直观 |
-| JSON Patch（RFC 6902） | `application/json-patch+json` | 只改数组里的某一项，或者要写明一步步的操作 |
+| `GET` | 取，只读 | 一样 |
+| `POST` | 交给这个资源去处理，常用来新建 | 不保证 |
+| `PUT` | 用这份内容整个替换，原来没有就新建 | 一样 |
+| `PATCH` | 按请求里的说明修改 | 不保证 |
+| `DELETE` | 删除 | 一样 |
 
-第一种用得顺手，但有两条规矩。假设原来的数据是：
+最后一列叫**幂等**：同一个请求发一次和发很多次，想要的效果相同。它说的是效果，不是响应。第一次 `DELETE` 返回 204，第二次可能返回 404，但两次之后都是「这本书没了」，所以仍然是幂等的。
 
-```json
-{ "title": "旧书名", "author": "某人", "tags": ["算法", "入门"], "note": "第二版" }
-```
+**`GET` 一定要只读。** 爬虫和预加载会自动发 `GET`。如果 `GET /books/42/delete` 真的能删书，它们路过一次，书就没了。
 
-发出这个请求：
+**`PUT` 和 `PATCH` 的差别，在于交过去的是什么。** `PUT` 交的是完整的新内容，`PATCH` 交的是一份修改说明。
 
-```http
-PATCH /books/42 HTTP/1.1
-Content-Type: application/merge-patch+json
+假设一本书有书名和作者，你只想改书名，却发了 `PUT /books/42`，内容是 `{"title": "新书名"}`。按语义，作者就该没了（服务端也可能因为缺了必填的内容，直接报错）。只改一部分，应该用 `PATCH`。
 
-{ "title": "新书名", "tags": ["算法"], "note": null }
-```
+`PATCH` 的修改说明有不同的写法，常见的是 JSON Merge Patch 和 JSON Patch，用哪种要在 `Content-Type` 里写明。
 
-按 RFC 7396 给的算法跑一遍，结果是：
+## 四、结果交给状态码
 
-```json
-{ "title": "新书名", "author": "某人", "tags": ["算法"] }
-```
+看第一位数字就能分清大类：2 开头是成功，3 开头是还要再走一步，4 开头是请求有问题或没法照办，5 开头是服务端出了问题。写接口常用的有这些：
 
-- **`null` 表示删掉这个字段**，不是把它的值改成 `null`。如果 `null` 在你的业务里有含义，就别用这种格式。
-- **数组只能整个换掉**，没办法只改其中一项。
+| 状态码 | 什么时候用 |
+|---|---|
+| 200 OK | 成功，有内容返回 |
+| 201 Created | 新建成功，用 `Location` 响应头给出新资源的网址 |
+| 204 No Content | 成功，没有内容要返回 |
+| 400 Bad Request | 请求本身有问题，比如 JSON 写坏了 |
+| 401 Unauthorized | 没有有效的身份凭证 |
+| 403 Forbidden | 看懂了请求，但拒绝执行 |
+| 404 Not Found | 没有这个资源，或者不想透露它存在 |
+| 409 Conflict | 和资源现在的状态冲突，比如书已经借出去了 |
+| 422 Unprocessable Content | 格式没错，内容处理不了，比如页数填了负数 |
+| 500 Internal Server Error | 服务端遇到意外 |
 
-## 三、哪些请求可以重试
+**401 和 403 别弄混。** 401 的名字叫 Unauthorized（未授权），说的却是「不知道你是谁」：没带凭证，或者凭证无效。403 是「不让你做」，典型的情况是知道你是谁，而你的权限不够。遇到 401，换一份有效的凭证再试；遇到 403，拿同一份凭证重发没有意义。
 
-请求超时了，客户端不知道服务端到底处理了没有。能不能再发一次，要看它是不是**幂等**的：同一个请求发一次和发很多次，想要的效果一样。
+**不要一律返回 200。** 状态码不只是给前端看的，缓存、代理这些通用软件也靠它理解结果。出了错还返回 200，等于告诉它们「这次成功了」。如果是 `GET`，又没写缓存规则，缓存甚至可能把这条错误当成正常结果存下来。
 
-| 方法 | 幂等 | 没收到响应时自动重发 |
-|---|---|---|
-| GET、HEAD、OPTIONS | 是 | 可以 |
-| PUT、DELETE | 是 | 可以 |
-| POST、PATCH | 不保证 | 默认不行 |
-
-有三点常被误会：
-
-- **幂等说的是效果，不是响应。** DELETE 第一次返回 204，第二次返回 404，它仍然是幂等的，因为两次之后都是「这本书没了」。
-- **PATCH 幂不幂等，看补丁的内容。** 上一节那份合并补丁发两次，结果一样；换成 JSON Patch 的「在数组末尾加一项」，发两次就会加两项。
-- **幂等不等于没有风险。** 重发 PUT 时，别人可能刚改过同一本书，你会把它盖掉。要防这个，就用 `If-Match` 带上读取时拿到的 `ETag`，资源变过，服务端就不会执行，通常返回 412。收到 412 先重新读一次：可能是别人改过，也可能是你上一次其实已经成功了。
-
-那下单、付款这类 POST 怎么办？让客户端给每次操作生成一个唯一的编号，重试时带同一个：
-
-```http
-POST /orders HTTP/1.1
-Content-Type: application/json
-Idempotency-Key: "a28059f6-e5b8-400e-8f13-111ddaf90259"
-
-{ "book": 42, "quantity": 1 }
-```
-
-服务端见过这个编号，就知道这是重发，不再执行一遍：第一次已经办完，就告诉客户端办好了；还在处理，草案建议返回 409。如果服务端还存了请求内容的指纹，就能发现同一个编号配了不同的内容，这时草案建议返回 422。
-
-注意，`Idempotency-Key` **还不是正式标准**。到 2026 年 12 月，它仍是 IETF 的草案（第 09 版）。所以服务端支持的话要写进文档，客户端也不能默认对方认识它。
-
-另外，收到 429 或 503 时，先看有没有 `Retry-After` 响应头。有的话，它会告诉你该等多久。
-
-## 四、翻页：offset 简单，游标稳定
-
-用 `offset`、`page` 这类参数翻页，有两个毛病。
-
-**第一，翻页途中数据变了，会重复或者漏掉。** 6 本书按时间倒序排，每页 3 本，第一页是 6、5、4。第二页这样取：
-
-```sql
-SELECT id, created_at FROM books
-ORDER BY created_at DESC, id DESC
-LIMIT 3 OFFSET 3;
-```
-
-如果看第一页的时候新增了第 7 本，第二页拿到的是 4、3、2，4 出现了两次。反过来，如果第 5 本被删掉，第二页就是 2、1，3 被跳过去了。
-
-**第二，越往后越慢。** PostgreSQL 的文档写得很直接：被 `OFFSET` 跳过的行，服务端还是得算出来，所以跳得多就可能很慢。
-
-游标的思路是不数「跳过几条」，而是记住「上次看到哪一条」：
-
-```sql
-SELECT id, created_at FROM books
-WHERE (created_at, id) < ('2026-12-04', 4)
-ORDER BY created_at DESC, id DESC
-LIMIT 3;
-```
-
-同样是新增第 7 本，或者删掉第 5 本，这条语句拿到的都是 3、2、1，不重也不漏。
-
-速度也差得很明显。100 万行数据，每页 20 条，`(created_at, id)` 上有索引，每种取 31 次的中位数：
-
-| 跳过多少条 | `OFFSET` | 游标 |
-|---|---|---|
-| 1 千 | 约 0.02 毫秒 | 约 0.01 毫秒 |
-| 1 万 | 约 0.13 毫秒 | 约 0.01 毫秒 |
-| 10 万 | 约 1.2 毫秒 | 约 0.01 毫秒 |
-| 90 万 | 约 11 毫秒 | 约 0.01 毫秒 |
-
-这是 SQLite 3.53.0 内存数据库上的结果，绝对值没有参考意义，看趋势就好：`OFFSET` 跳得越多越慢，游标基本不变。前提是排序的字段上有索引，没有的话游标也快不了。
-
-用游标要注意三点：
-
-- **排序要带上唯一的字段。** 只按时间排，时间相同的几条正好被分在两页，后面的就会漏掉，所以上面加了 `id`。
-- **排序字段最好不会变。** 按「更新时间」排，翻页途中有一条被改过，它可能漏掉，也可能再出现一次。
-- **不能直接跳到第 50 页。** 这是它的代价。
-
-所以选择很简单：后台表格，数据不多又要跳页，用 `offset`；信息流、批量导出、给外部用的接口，用游标。
-
-## 五、出错时返回什么
-
-只返回一个状态码是不够的：它能说明是哪一类错，说不清具体错在哪里。
-
-另一个极端是不管成败都返回 200，把错误写在响应体里。这样更糟：网关、监控这类通用软件一般靠状态码判断成败，会以为一切正常。
-
-现在有现成的格式可以用。RFC 9457（2023 年 7 月发布，取代 RFC 7807）规定了一种 JSON 结构：
-
-```http
-HTTP/1.1 422 Unprocessable Content
-Content-Type: application/problem+json
-
-{
-  "type": "https://api.example.com/problems/validation",
-  "title": "提交的内容没有通过校验",
-  "status": 422,
-  "detail": "有 1 个字段需要修改",
-  "errors": [
-    { "detail": "必须是正整数", "pointer": "#/quantity" }
-  ]
-}
-```
-
-- **`type` 是这类错误的标识**，程序靠它判断是哪种错，不要去解析 `title` 或 `detail` 里的文字。
-- **`status` 要和真正的状态码一致。**
-- **`errors` 是自己加的字段**，规范允许这样扩展。
-- **`detail` 写怎么改正**，不要放堆栈和 SQL。
-
-如果你的接口已经有一套统一的报错格式，不用为了它推倒重来：RFC 里写明了，它不是用来取代已有格式的。
-
-## 六、几个容易写错的名字
+还有几个名字容易写错：
 
 | 写法 | 应该是 |
 |---|---|
@@ -195,22 +92,56 @@ Content-Type: application/problem+json
 | 400 叫 Invalid Request | Bad Request |
 | 422 叫 Unprocessable Entity | 这是以前的名字，RFC 9110 起叫 Unprocessable Content |
 
-301 和 302 还有个坑：由于历史原因，客户端跟着跳转时可以把 POST 改成 GET。想保持原来的方法，永久跳转用 308，临时跳转用 307。
+## 五、放在一起看
+
+一个小图书馆的接口，可以这样设计：
+
+| 要做的事 | 请求 | 成功时返回 |
+|---|---|---|
+| 看全部图书 | `GET /books` | 200 |
+| 新增一本 | `POST /books` | 201 |
+| 看某一本 | `GET /books/42` | 200 |
+| 整份替换 | `PUT /books/42` | 200 或 204，新建了是 201 |
+| 只改书名 | `PATCH /books/42` | 200 或 204 |
+| 删掉一本 | `DELETE /books/42` | 204 |
+| 看书评 | `GET /books/42/reviews` | 200 |
+| 写书评 | `POST /books/42/reviews` | 201 |
+| 借书 | `POST /loans` | 201 |
+
+拿借书走一遍。请求里写清楚哪本书、谁来借，并带上身份凭证：
+
+```http
+POST /loans HTTP/1.1
+Host: api.example.com
+Authorization: Bearer <令牌>
+Content-Type: application/json
+
+{ "book": 42, "reader": 7 }
+```
+
+借成功了，就多出一条借阅记录，`Location` 是它的网址：
+
+```http
+HTTP/1.1 201 Created
+Location: /loans/1001
+Content-Type: application/json
+
+{ "id": 1001, "book": 42, "reader": 7 }
+```
+
+借不成，网址和方法都不用变，换个状态码就能看出是哪一类问题：没登录是 401，没有借书的权限是 403，书已经借出去了是 409。具体原因再写进返回的内容里。
+
+前面几条都在这里：借阅是资源，`POST` 是动作，201 是结果；请求自己带齐了信息，服务端不用记得你刚才看过哪本书。
 
 ## 小结
 
-除了翻页，另外四处其实是同一件事：**HTTP 的方法和状态码，是说给客户端听的**。401 让它去登录，403 让它停下；PUT 和 DELETE 让它可以重发，POST 要先给它一个编号；报错的格式固定了，它才知道该提示用户改哪里。
-
-设计接口时拿不准用哪个，就想一想：客户端收到之后，会怎么做？
+设计一个接口时，按顺序问三个问题：**操作的是什么？要对它做什么？结果怎样？** 答案分别写进网址、方法和状态码。
 
 ## 参考资料
 
-- [RFC 9110 · HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html)：方法见第 9 节，`If-Match` 见 13.1.1，状态码见第 15 节
-- [RFC 6750 · Bearer Token Usage](https://www.rfc-editor.org/rfc/rfc6750.html)：令牌过期、权限不够各返回什么，见 3.1 节
-- [RFC 5789 · PATCH Method for HTTP](https://www.rfc-editor.org/rfc/rfc5789.html)
-- [RFC 7396 · JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396.html) 和 [RFC 6902 · JSON Patch](https://www.rfc-editor.org/rfc/rfc6902.html)
-- [RFC 6585 · Additional HTTP Status Codes](https://www.rfc-editor.org/rfc/rfc6585.html)：429 见第 4 节
-- [RFC 9457 · Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html)
-- [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)（IETF 草案）
-- [PostgreSQL 文档 · LIMIT and OFFSET](https://www.postgresql.org/docs/current/queries-limit.html)
-- [SQLite 文档 · Row Values](https://www.sqlite.org/rowvalue.html)：3.1 节讲了用行值比较来翻页
+- [Fielding 博士论文第 5 章](https://ics.uci.edu/~fielding/pubs/dissertation/rest_arch_style.htm)：REST 的定义，无状态见 5.1.3，统一接口见 5.1.5，资源见 5.2.1.1
+- [REST APIs must be hypertext-driven](https://roy.gbiv.com/untangled/2008/rest-apis-must-be-hypertext-driven)：Fielding 对「返回内容要带链接」的说明
+- [RFC 9110 · HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html)：资源见 3.1 节，方法见第 9 节，状态码见第 15 节
+- [RFC 3986 · URI](https://www.rfc-editor.org/rfc/rfc3986.html)：路径的层级见 3.3 节
+- [RFC 5789 · PATCH Method for HTTP](https://www.rfc-editor.org/rfc/rfc5789.html)，两种修改说明的写法见 [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396.html) 和 [RFC 6902](https://www.rfc-editor.org/rfc/rfc6902.html)
+- [RFC 9205 · Building Protocols with HTTP](https://www.rfc-editor.org/rfc/rfc9205.html)：为什么要用好状态码，见 4.6 节
