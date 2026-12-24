@@ -42,6 +42,26 @@ public/               # 静态资源（favicon、首页整屏 Hero 的底图等�
 astro.config.mjs      # 站点地址 site、集成配置
 ```
 
+### 代码分层
+
+每个目录能引用谁是定好的，`src/layers.test.ts` 会检查：`npm test` 时有不该有的引用就报错，并指出文件名。
+
+| 目录 | 放什么 | 能引用 |
+|---|---|---|
+| `src/consts.ts` | 站点配置和它的类型 | 自己这一层 |
+| `src/lib/` | 计算和判断，不碰浏览器和文件。只有 `posts.ts`、`activity.ts` 可以读内容集合 | `consts.ts`、`lib` |
+| `src/scripts/` | 只在浏览器里运行的代码 | `lib`、`scripts` |
+| `src/components/` | 界面 | `consts.ts`、`lib`、`scripts`、`components` |
+| `src/layouts/` | 页面骨架 | 同上，加 `layouts`、`styles` |
+| `src/pages/` | 路由。只有文章页可以从 `astro:content` 引用 `render` | `consts.ts`、`lib`、`scripts`、`components`、`layouts` |
+| `src/vendor/` | 第三方代码 | 只能引用自己 |
+| `astro.config.mjs` | 站点构建配置 | `lib` |
+
+- `.astro` 里的打包脚本（没写 `is:inline` 的 `<script>`）在浏览器里运行，只能引用 `lib` 和 `scripts`。
+- 两段打包脚本不要共用同一个文件，Astro 会把它们拆成外部 `.js`，运行得更晚。确认没有影响的，登记在 `src/layers.test.ts` 的 `SHARED_BY_SCRIPTS`。
+- 挂到 `window` 上的 `__名字` 要登记在 `src/env.d.ts`。
+- 确实需要例外时，在 `src/layers.test.ts` 的 `EXCEPTIONS` 里写明文件名和原因。
+
 ### 页面路由
 
 - `/`、`/blog`、`/blog/[slug]` —— 首页、文章列表、文章详情
