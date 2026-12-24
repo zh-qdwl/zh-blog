@@ -34,7 +34,7 @@ go get go@1.26.0 toolchain@go1.26.12
 
 ### 固定用某个版本：GOTOOLCHAIN
 
-要让所有人、所有机器都用同一个版本，设置环境变量 `GOTOOLCHAIN`：
+要让所有人、所有机器都用同一个版本，设置环境变量 `GOTOOLCHAIN`。它不跟着仓库走，每台机器都要设：
 
 ```bash
 # 只对这一条命令生效
@@ -47,7 +47,9 @@ go env -w GOTOOLCHAIN=go1.26.12
 go env -u GOTOOLCHAIN
 ```
 
-`go` 命令先在 `PATH` 里找 `go1.26.12`，找不到就下载。在 CI 里设好这个变量，构建用的版本就固定了，不受镜像里装的是哪个版本影响。项目要求的版本比它高时会报错，不会自动换成新的。
+`go` 命令先在 `PATH` 里找 `go1.26.12`，找不到就下载。项目要求的版本比它高时会报错，不会自动换成新的。
+
+在 CI 里设好这个变量，构建用的版本就固定了。前提是镜像里的 Go 不低于 1.21，更老的版本不认识这个变量，会直接用自己来构建，也不报错。
 
 还有两个值会遇到：
 
@@ -58,7 +60,7 @@ go env -u GOTOOLCHAIN
   go: go.mod requires go >= 1.27.5 (running go 1.24.13; GOTOOLCHAIN=local)
   ```
 
-从系统软件源装的 Go 可能改过默认值，用 `go env GOTOOLCHAIN` 可以查。
+默认值不一定都是 `auto`：官方 Docker 镜像设的是 `local`，从系统软件源装的 Go 也可能改过。用 `go env GOTOOLCHAIN` 可以查。
 
 ### 单独装一个旧版本：golang.org/dl
 
@@ -101,7 +103,7 @@ bash < <(curl -s -S -L https://raw.githubusercontent.com/moovweb/gvm/master/bins
 
 GVM 装在 `~/.gvm`，并在 Shell 的配置文件末尾加一行加载它的命令。装完重开一个终端才能用。
 
-`gvm` 是一个 Shell 函数，不是可执行文件。脚本或 CI 里提示 `gvm: command not found`，是因为没有加载它，在脚本开头加一行：
+`gvm use` 要改当前终端的环境变量，靠的是一个 Shell 函数，脚本和 CI 里不会自动加载。提示 `gvm: command not found` 时，在脚本开头加一行：
 
 ```bash
 source "$HOME/.gvm/scripts/gvm"
@@ -119,9 +121,9 @@ gvm uninstall go1.20.14         # 卸载一个版本
 gvm implode                     # 删除 GVM 和它装的所有 Go，会先问一次
 ```
 
-安装时建议都带上 `-B`。不带的话，GVM 会下载源码在本机编译，而编译 Go 需要先有一个旧一点的 Go。官方的规则是：编译 1.N（N 不小于 22），需要 1.M，M 是 N−2 再向下取到偶数。比如编译 1.26 和 1.27，都要先有 1.24。
+安装时建议都带上 `-B`。不带的话，GVM 会下载源码在本机编译，而编译 Go 需要先有一个旧一点的 Go。官方的规则是：编译 1.N（N 不小于 22），至少需要 1.M，M 是 N−2 再向下取到偶数。比如编译 1.26 和 1.27，都要先有 1.24，而且不能低于 1.24.6。
 
-有些平台没有老版本的官方包，`-B` 就用不了。比如 Apple 芯片的 Mac，从 1.16 才开始有。
+有些平台没有老版本的官方包，`-B` 就用不了。比如 Apple 芯片的 Mac，从 1.16 才开始有。FreeBSD 上也不要用 `-B`，脚本下载的是 Linux 的包。
 
 ### 两个要留意的地方
 
