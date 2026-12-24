@@ -84,7 +84,7 @@ upstream cache {
 登录状态只存在某一台机器的内存里，就会有这个需求。常见的写法是 `ip_hash`，但它有两个地方和直觉不一样：
 
 - **IPv4 只看前三段。** `192.168.1.5` 和 `192.168.1.200` 在它眼里是同一个，会去同一台。用户集中在几个网段时，分配就会明显偏向某几台。
-- **它认的是 Nginx 看到的地址。** 前面如果还有一层代理或 CDN，看到的就是那一层的地址，得先用 realip 模块还原出真正的客户端地址。
+- **它认的是 Nginx 看到的地址。** 前面如果还有一层代理或 CDN，看到的就是那一层的地址，得先用 realip 模块还原出真正的客户端地址。只信任这层代理的地址（`set_real_ip_from`），否则客户端可以伪造。这个模块默认不编译进去，先用 `nginx -V` 看看有没有。
 
 还有一个维护时的坑：临时撤下一台，要给它标上 `down`，不要直接删掉那一行，这样才能保住其他人原来的分配。
 
@@ -100,6 +100,8 @@ upstream app {
 
 第一次访问时照常分配，Nginx 顺手写一个 Cookie，记下是哪一台；之后带着这个 Cookie 来，就去同一台。它认的是浏览器，不是网段。
 
+`expires=1h` 是让浏览器把这个 Cookie 留 1 小时，过期后可能换到别的机器；不写的话，留到浏览器关掉为止。
+
 不过，绑定只管「去哪台」，不管「数据在不在」。绑定的那台挂了，Nginx 会重新选一台，只存在原来那台内存里的登录状态还是会丢。能把会话放到 Redis 这类共享的地方，就不需要绑定了。
 
 ## 四、后端挂了会怎样
@@ -108,7 +110,7 @@ upstream app {
 
 过程是这样的：
 
-1. 请求发给某一台，连不上，或者超时了，Nginx 记一次失败，把这个请求换到下一台。
+1. 请求发给某一台，连不上，或者超时了，Nginx 记一次失败，把这个请求换到下一台。如果已经开始给用户返回内容，中途出错就换不了了。
 2. 在 `fail_timeout` 这段时间里失败够 `max_fails` 次，这一台就被标成不可用，暂时不再分给它。
 3. 停多久？还是 `fail_timeout`。时间到了，Nginx 会用真实的用户请求再去试，成功了就恢复。
 
@@ -116,13 +118,13 @@ upstream app {
 
 有四点最容易想当然：
 
-**返回 500 默认不算失败。** 程序出错、每个请求都返回 500 的后端，在 Nginx 看来一切正常，请求照样分给它。要让它算失败，得在 `proxy_next_upstream` 里写明：
+**返回 500 默认不算失败。** 程序出错、每个请求都返回 500 的后端，在 Nginx 看来一切正常，请求照样分给它。哪些状态码算失败，由 `proxy_next_upstream` 决定，比如：
 
 ```nginx
 proxy_next_upstream error timeout http_502 http_503 http_504;
 ```
 
-这里没有写 `http_500`，是有意的。如果 500 是代码的 bug，换哪台结果都一样，只会让一个请求把每台都试一遍，给每台都记上一次失败，正常的机器也可能因此被摘掉。
+这里没有写 `http_500`，是有意的。如果 500 是代码的 bug，换哪台结果都一样，只会让一个请求把每台都试一遍，给每台都记上一次失败，正常的机器也可能因此被摘掉。如果只是某一台会报 500，写上 `http_500` 才有用，最好再用 `proxy_next_upstream_tries` 限制最多试几台。
 
 **POST 默认不会换一台重发。** 从 1.9.13 起，POST、PATCH 这类请求只要已经发给了后端，出错也不会再发给下一台。因为 Nginx 不知道前一台处理了没有，再发一次，可能就多下了一单。想改变这个行为要加 `non_idempotent`，没有把握别加。
 
@@ -138,7 +140,7 @@ Nginx 可以开多个 worker 进程，由 `worker_processes` 决定。如果 `up
 
 官方指南举了两个后果：
 
-- **坏掉的后端摘不干净。** 一个 worker 已经认定它不可用，别的 worker 还在往那儿发。要让所有 worker 都停下来，失败次数得是 `max_fails` 乘以 worker 的数量。比如 `max_fails=3`、4 个 worker，就是 12 次。
+- **坏掉的后端摘不干净。** 一个 worker 已经认定它不可用，别的 worker 还在往那儿发。要让所有 worker 都停下来，得在 `fail_timeout` 这段时间里，每个 worker 都失败够 `max_fails` 次。比如 `max_fails=3`、4 个 worker，加起来就是 12 次。
 - **`least_conn` 不太准。** 每个 worker 只看得到自己的连接数，可能不约而同挑中同一台。请求少的时候更明显，请求多了会好转。
 
 解决办法是加一行，让它们共用一份：
@@ -151,7 +153,7 @@ zone app 64k;
 
 ## 六、合在一起
 
-一份可以照着改的配置：
+一份可以照着改的配置，放在 `http` 里：
 
 ```nginx
 upstream app {
@@ -168,11 +170,14 @@ server {
 
     location / {
         proxy_pass http://app;
+        proxy_set_header Host $host;
         proxy_connect_timeout 3s;
         proxy_next_upstream error timeout http_502 http_503 http_504;
     }
 }
 ```
+
+`Host` 那一行别漏。不写的话，后端收到的 `Host` 是 `app`，也就是 `upstream` 的名字，不是用户访问的域名。
 
 里面的数字要按自己的情况调。`max_fails` 设得太小，网络抖一下就会摘掉一台；`fail_timeout` 设得太长，后端恢复了也要等很久才有请求。
 
@@ -202,4 +207,4 @@ server {
 - [Using nginx as HTTP load balancer](https://nginx.org/en/docs/http/load_balancing.html)：轮询的前提和被动检查
 - [HTTP Load Balancing 管理指南](https://docs.f5.com/nginx/admin-guide/load-balancer/http-load-balancer/)：多个 worker 共享数据见「Share data with multiple worker processes」一节
 - [ngx_http_realip_module](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
-- [Nginx 更新记录](https://nginx.org/en/CHANGES)
+- 更新记录：[主线版本](https://nginx.org/en/CHANGES)、[1.30 稳定版](https://nginx.org/en/CHANGES-1.30)
