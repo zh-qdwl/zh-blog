@@ -1,4 +1,4 @@
-// ISSUE-004 T2：表格横向滚动容器 rehype 插件（src/lib/table-wrap.ts）单测 + 配置/样式源扫描。
+// ISSUE-004 T2：表格横向滚动容器 rehype 插件（src/build/table-wrap.ts）单测 + 配置/样式源扫描。
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -121,7 +121,7 @@ describe('wrapTables：把 table 包进 .table-scroll 横向滚动容器', () =>
 describe('配置 / 样式源扫描（T2）', () => {
   it('astro.config.mjs 的 markdown 挂了 rehypePlugins: [rehypeTableWrap]', () => {
     const cfg = readFileSync(join(SRC_ROOT, '..', 'astro.config.mjs'), 'utf-8');
-    expect(cfg).toMatch(/import\s*\{[^}]*rehypeTableWrap[^}]*\}\s*from\s*'\.\/src\/lib\/table-wrap'/);
+    expect(cfg).toMatch(/import\s*\{[^}]*rehypeTableWrap[^}]*\}\s*from\s*'\.\/src\/build\/table-wrap'/);
     expect(cfg).toMatch(/rehypePlugins:\s*\[[^\]]*rehypeTableWrap/);
   });
 

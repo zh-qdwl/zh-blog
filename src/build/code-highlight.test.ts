@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bundledThemes, type BundledTheme } from 'shiki';
-import { contrastRatio } from './contrast';
+import { contrastRatio } from '../lib/contrast';
 import { codeTransformers, isTreeDiagram, themedStyle } from './code-highlight';
 
 const ROOT = join(import.meta.dirname, '..', '..');

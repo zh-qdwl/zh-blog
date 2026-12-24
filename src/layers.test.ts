@@ -23,7 +23,7 @@ const LAYERS: { name: string; at: RegExp; may: string[] }[] = [
   { name: 'pages', at: /^src\/pages\//, may: ['配置与内容', 'lib', 'scripts', 'components', 'layouts'] },
   { name: 'styles', at: /^src\/styles\//, may: ['styles'] },
   { name: 'vendor', at: /^src\/vendor\//, may: ['vendor'] },
-  { name: 'astro.config.mjs', at: /^astro\.config\.mjs$/, may: ['lib'] },
+  { name: 'astro.config.mjs', at: /^astro\.config\.mjs$/, may: ['build'] },
   { name: 'content.config.ts', at: /^src\/content\.config\.ts$/, may: [] },
 ];
 
@@ -34,13 +34,12 @@ const BUNDLED_SCRIPT_MAY = ['lib', 'scripts'];
 const NODE_LAYER = 'build';
 
 /** 例外：逐个写文件名和原因。用不着了要删掉，下面有单测盯着 */
-const EXCEPTIONS: { file: string; may: 'astro:content' | 'node:' | 'vendor'; names?: string[]; why: string }[] = [
+const EXCEPTIONS: { file: string; may: 'astro:content' | 'vendor'; names?: string[]; why: string }[] = [
   { file: 'src/content.config.ts', may: 'astro:content', why: '定义内容集合' },
   { file: 'src/lib/posts.ts', may: 'astro:content', why: '读取文章' },
   { file: 'src/lib/activity.ts', may: 'astro:content', why: '读取网站动态' },
   { file: 'src/pages/blog/[...slug].astro', may: 'astro:content', names: ['render'], why: '把文章渲染成网页' },
   { file: 'src/components/ModelWidget.astro', may: 'vendor', why: '暂时放行：桌宠脚本搬到 src/scripts/pet/ 后去掉' },
-  { file: 'src/lib/lastmods.ts', may: 'node:', why: '暂时放行：搬到 src/build/ 后去掉' },
 ];
 
 /** 两段打包脚本共用一个文件，Astro 会把它们从页面里拆成外部 .js，脚本就要晚一步才运行
@@ -173,7 +172,7 @@ function check(files: Files, others: string[] = [], packages: string[] = ['astro
       for (const spec of refsOf(code)) {
         if (!isLocal(spec)) {
           if (isBuiltin(spec)) {
-            if (layer.name !== NODE_LAYER && !allowed(file, 'node:')) bad.push(`${who} 引用了 ${spec}：只有 src/build/ 能用 node: 模块`);
+            if (layer.name !== NODE_LAYER) bad.push(`${who} 引用了 ${spec}：只有 src/build/ 能用 node: 模块`);
           } else if (spec === 'astro:content') {
             const ok = allowed(file, 'astro:content');
             const extra = ok?.names ? namesFrom(code, spec).filter((n) => !ok.names!.includes(n)) : [];
@@ -368,7 +367,7 @@ describe('分层检查：真实的代码', () => {
   });
 
   it('防空扫：每一层都读到了文件，文章页和桌宠的脚本确实被检查到', () => {
-    for (const name of ['lib', 'scripts', 'components', 'layouts', 'pages', 'vendor']) {
+    for (const name of ['lib', 'build', 'scripts', 'components', 'layouts', 'pages', 'vendor']) {
       expect(Object.keys(REAL).some((f) => layerOf(f)?.name === name), `${name} 一个文件都没读到`).toBe(true);
     }
     const scriptRefs = (file: string) => sectionsOf(file, REAL[file]).filter((s) => s.script).flatMap((s) => refsOf(s.code));
@@ -380,7 +379,7 @@ describe('分层检查：真实的代码', () => {
   it('例外都还用得着：用不着了就从 EXCEPTIONS 里删掉', () => {
     for (const { file, may } of EXCEPTIONS) {
       const refs = sectionsOf(file, REAL[file] ?? '').flatMap((s) => refsOf(s.code));
-      const used = refs.some((r) => (may === 'node:' ? isBuiltin(r) : may === 'vendor' ? r.includes('/vendor/') : r === may));
+      const used = refs.some((r) => (may === 'vendor' ? r.includes('/vendor/') : r === may));
       expect(used, `${file} 已经不引用 ${may} 了，请删掉这条例外`).toBe(true);
     }
   });

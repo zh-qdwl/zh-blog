@@ -411,7 +411,7 @@ a.tag:hover {
   }
 }
 /* 用 ├── └── 画的层级图折行后看不出层级，所以不折行，放不下就左右滑动。
-   data-tree 由 src/lib/code-highlight.ts 在构建时加。
+   data-tree 由 src/build/code-highlight.ts 在构建时加。
    !important 是因为全站代码的折行（white-space: pre-wrap）写在行内样式里。 */
 .prose pre[data-tree] {
   white-space: pre !important;
@@ -502,7 +502,7 @@ a.tag:hover {
 .prose th {
   background: var(--bg-soft);
 }
-/* markdown 表格由 src/lib/table-wrap.ts 的 rehype 插件在构建期包进 .table-scroll：
+/* markdown 表格由 src/build/table-wrap.ts 的 rehype 插件在构建期包进 .table-scroll：
    窄屏不再把整张表压进正文宽度挤成 2–4 字/行，改为容器内横向滚动（页面本身不横向溢出）。
    外边距从 table 挪到容器上；容器可键盘聚焦（tabindex=0），焦点环走全局 :focus-visible。 */
 .prose .table-scroll {

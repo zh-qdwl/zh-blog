@@ -30,6 +30,7 @@ src/
 ├── lib/                # 数据层：读取/排序/分组文章供页面和搜索索引复用，
                         # 也含 contrast.ts（配色对比度计算）、comments.ts
                         #（评论线路径归一化 + 评论配置必填字段校验）这类纯函数
+├── build/              # 只在构建时运行的插件：表格容器、代码高亮、站点地图的更新日期
 ├── scripts/            # 客户端交互小脚本（卡片光晕、加载点、划词小花、代码复制）
 ├── vendor/             # 第三方引擎（kurocat 桌宠，含 LICENSE）
 ├── pages/              # 路由页面，见下方「页面路由」
@@ -50,12 +51,13 @@ astro.config.mjs      # 站点地址 site、集成配置
 |---|---|---|
 | `src/consts.ts` | 站点配置和它的类型 | 自己这一层 |
 | `src/lib/` | 计算和判断，不碰浏览器和文件。只有 `posts.ts`、`activity.ts` 可以读内容集合 | `consts.ts`、`lib` |
+| `src/build/` | 只在构建时运行的插件，可以用 `node:` 模块 | `lib`、`build` |
 | `src/scripts/` | 只在浏览器里运行的代码 | `lib`、`scripts` |
 | `src/components/` | 界面 | `consts.ts`、`lib`、`scripts`、`components` |
 | `src/layouts/` | 页面骨架 | 同上，加 `layouts`、`styles` |
 | `src/pages/` | 路由。只有文章页可以从 `astro:content` 引用 `render` | `consts.ts`、`lib`、`scripts`、`components`、`layouts` |
 | `src/vendor/` | 第三方代码 | 只能引用自己 |
-| `astro.config.mjs` | 站点构建配置 | `lib` |
+| `astro.config.mjs` | 站点构建配置 | `build` |
 
 - `.astro` 里的打包脚本（没写 `is:inline` 的 `<script>`）在浏览器里运行，只能引用 `lib` 和 `scripts`。
 - 两段打包脚本不要共用同一个文件，Astro 会把它们拆成外部 `.js`，运行得更晚。确认没有影响的，登记在 `src/layers.test.ts` 的 `SHARED_BY_SCRIPTS`。
@@ -205,7 +207,7 @@ tags: ['标签一', '标签二']
 
 文件名就是文章的网址。文章上线后再改文件名，要在 `public/_redirects` 里加上旧网址的跳转，带斜杠和不带斜杠各一条。
 
-Markdown 表格照常写：构建时 rehype 插件 `src/lib/table-wrap.ts` 会给每张表包一层 `.table-scroll` 横向滚动容器。桌面端与原来一致；≤640px 窄屏表格等分列宽、最小宽 520px，在容器内左右滑动（可键盘聚焦），页面本身不横向溢出。
+Markdown 表格照常写：构建时 rehype 插件 `src/build/table-wrap.ts` 会给每张表包一层 `.table-scroll` 横向滚动容器。桌面端与原来一致；≤640px 窄屏表格等分列宽、最小宽 520px，在容器内左右滑动（可键盘聚焦），页面本身不横向溢出。
 
 代码块里太长的行会自动折行。用 `├──`、`└──` 画的层级图例外：它不折行，放不下就左右滑动，文章里不用写任何标记。
 
