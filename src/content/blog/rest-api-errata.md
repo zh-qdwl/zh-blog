@@ -6,7 +6,7 @@ category: 教程
 tags: ['HTTP', 'API', '教程']
 ---
 
-2020 年我在 CSDN 写过一篇 RESTful 笔记。对照 RFC 再看，有的地方记错了，有的只说了一半，还有的压根没提。这篇不重讲 REST 是什么，只把影响最大的五处改过来。
+2020 年我在 CSDN 写过一篇 RESTful 笔记。对照 RFC 再看，有的地方记错了，有的只说了一半，还有的压根没提。这篇不重讲 REST 是什么，只把影响最大的五处改过来。那篇笔记当年大量参考了阮一峰 2014 年的[《RESTful API 设计指南》](https://www.ruanyifeng.com/blog/2014/05/restful_api.html)。
 
 先给结论：
 
