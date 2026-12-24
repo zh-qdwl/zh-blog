@@ -11,7 +11,9 @@ owner: 架构师-my-blog-A班
 
 # SPEC-7 · 梳理依赖关系，分层解耦（重构）
 
-## 0 · 给负责人看的
+## 0 · 概要
+
+> 负责人 zhanghao 2026-12-24 在 leader 窗口的原话（leader 转达）：「方案你定就行，不用给我看，直接改」。这件的方案由 leader 定。
 
 **现在的情况**：整体依赖是健康的，没有乱引用。真正的问题有四个：友链、照片和评论后台配置挤在一个文件里；只在构建时用的代码和别的混在一起；桌宠一个文件 787 行；规则没写下来，也没有检查。
 
@@ -25,19 +27,21 @@ owner: 架构师-my-blog-A班
 
 **风险**：读者看到的页面不变。搬文件的第二、三步我在本机试改过，网页内容和原来一样。要留心的是第四步桌宠，它有不少状态，需要测试工程师把桌宠完整点一遍。
 
-**有几处我建议不拆**：搜索、评论、文章目录。搜索和评论我试拆过，结果对读者更差，见第 7 节。
+**有几处不拆**：搜索、评论、文章目录。搜索和评论我试拆过，结果对读者更差，见第 7 节。
 
-### 要你定的：友链和照片搬不搬
+### 友链和照片：搬，站点信息不搬
 
-| 选项 | 加友链去哪改 | 补照片去哪改 | 改站点信息去哪改 |
-|---|---|---|---|
-| **A 只搬这两份清单**（推荐） | `src/data/friends.ts` | `src/data/places.ts` | `src/consts.ts`，不变 |
-| B 都不搬 | `src/consts.ts`，不变 | `src/consts.ts`，不变 | `src/consts.ts`，不变 |
-| C 全部按主题拆开 | `src/data/friends.ts` | `src/data/places.ts` | 标题、首屏、导航、评论各一个文件 |
+| 要改什么 | 以后去哪改 |
+|---|---|
+| 友链、本站的换链信息 | `src/data/friends.ts` |
+| 「关于博主」页的地点和照片 | `src/data/places.ts` |
+| 站点标题、首屏、导航、评论等 | `src/consts.ts`，不变 |
 
-推荐 A。友链和照片是会一直增加的内容，单独放更好找，也不会误改别的配置；填写的格式一个字都不变。站点信息很少改，说明文档里到处写着 `src/consts.ts`，搬了反而难找，所以不推荐 C。选 B 也可以，去掉第三步就行，另外三步照做，共 22 个文件。
+- **为什么搬这两份**：它们是负责人平时会改的内容。现在友链在 257 行文件的中间，上面紧挨着「我的小程序」的说明，下面是评论后台的配置。搬完打开文件就是友链，填写格式不变。
+- **怎么保证好找**：两个新文件开头写明怎么改；`src/consts.ts` 开头写明这两样搬去了哪；`README.md`、`CLAUDE.md`、`AGENTS.md` 的指引同步改。
+- **为什么不搬站点信息**：很少改，说明文档里到处写着 `src/consts.ts`，搬了没有明显好处。
 
-第 1 到第 8 节按 A 写。
+如果 leader 决定这两份也不搬，去掉第三步就行，另外三步照做，共 22 个文件。
 
 ## 1 · 目标
 
@@ -47,7 +51,7 @@ owner: 架构师-my-blog-A班
 
 ### 逐条结论
 
-第 0 节的选项由负责人定，其余是 AI 架构师拍板，负责人可以推翻。
+都是 AI 架构师拍板，leader 和负责人可以推翻。
 
 | | 结论 | 怎么改，或者为什么不改 |
 |---|---|---|
@@ -71,7 +75,7 @@ ISSUE-014 里的数字复核过，都对。补充一点：`css-retry` 那份单�
 |---|---|---|---|
 | 1 先上检查 | 按现状写规则，暂时放行两处：桌宠组件引用引擎、`lastmods.ts` 引用 `node:` | 新增 `src/layers.test.ts`；改 `src/env.d.ts`、`README.md` | 很低，不动页面代码 |
 | 2 搬构建插件 | `table-wrap`、`code-highlight`、`lastmods` 连同单测搬到 `src/build/`，去掉第 1 步的第二处放行 | 搬 6 个；改 `astro.config.mjs`、`src/styles/base.css` 和 `tokens.css`（只改注释里的路径）、`README.md`、`src/layers.test.ts`、项目层 `roles/` 的 `devops.md`、`test-engineer.md`、`frontend-engineer.md` | 低。搬完构建结果不变 |
-| 3 搬两份清单 | 新增 `src/data/friends.ts`、`src/data/places.ts`，注释跟着搬；`src/places.test.ts` 搬到 `src/data/` | 改 `src/consts.ts`、`FriendAvatar`、`FriendInfoCode`、`FriendRows`、`PlaceList`、`src/pages/friends.astro`；指引改 `README.md`、`CLAUDE.md`、`AGENTS.md`、`my-blog-dev-team/project.md`、`roles/devops.md`、`roles/frontend-engineer.md` | 低。负责人改内容的位置会变 |
+| 3 搬两份清单 | 新增 `src/data/friends.ts`、`src/data/places.ts`，开头写法见第 7 节；`src/places.test.ts` 搬到 `src/data/` | 改 `src/consts.ts`、`FriendAvatar`、`FriendInfoCode`、`FriendRows`、`PlaceList`、`src/pages/friends.astro`；指引改 `README.md`、`CLAUDE.md`、`AGENTS.md`、`my-blog-dev-team/project.md`、`roles/devops.md`、`roles/frontend-engineer.md` | 低。负责人改内容的位置会变 |
 | 4 拆桌宠 | 脚本分成三块，补面板的行为单测，去掉第 1 步的第一处放行 | 新增 `src/scripts/pet/widget.ts`、`kuro.ts`、`panel.ts`、`panel.test.ts`；改 `ModelWidget.astro`、`src/lib/pet-panel.test.ts`、`src/styles/scoped-styles.test.ts`、`src/layers.test.ts`、`README.md`、`roles/frontend-engineer.md` | 中。状态多，要完整回归 |
 
 `docs/` 下的旧方案、旧测试报告是历史记录，里面的旧路径不改。
@@ -161,6 +165,7 @@ pages ──→ layouts ──→ components          astro.config.mjs
 - [ ] **V15** 在 `src/data/friends.ts` 加一条友链，友链页多一条。
 - [ ] **V16** 在 `src/data/places.ts` 写一个不存在的照片文件名，构建停下来，提示里有地点名和文件名。
 - [ ] **V17** 除了 `docs/`，仓库里搜不到旧路径 `lib/table-wrap`、`lib/code-highlight`、`lib/lastmods`，也没有哪里还说友链或照片在 `src/consts.ts`。
+- [ ] **V18** 两个新文件开头写明怎么改，`src/consts.ts` 开头写明友链和照片在哪；只看这几处说明，就能加一条友链、补一张照片。
 
 **上线后**：在生产地址看首页、一篇文章、友链页、关于博主页、留言页，再点一遍桌宠。
 
@@ -191,6 +196,12 @@ Astro 对组件里的 `<script>` 有两种处理：小于 4KB、不和别人共�
 - 规则写成一张表放在文件开头，和第 3 节的表一致。例外逐个写文件名，并注明原因。
 - 单测文件不检查，但别的文件不能引用它们。
 - 我用原型跑过原代码：除了第 1 步要放行的两处，没有别的违规。
+
+### 两份清单的开头怎么写
+
+- **`friends.ts`**：第一段写「加一条友链：照下面的样子加一项，填 `name`、`href`、`desc`、`avatar`；头像可以不填，也可以把图放进 `public/`、写本站路径；删友链就删掉那一项」。`FRIEND_LINKS` 排在最前面，后面是 `FRIEND_LINK_INFO`。
+- **`places.ts`**：沿用现在的两步说明，包括「照片原文件会进公开仓库」的提醒。
+- **`consts.ts`**：开头加一行「友链在 `src/data/friends.ts`，「关于博主」页的照片在 `src/data/places.ts`」。「我的小程序」的说明回到 `MINI_PROGRAM` 上面，现在它和友链的说明粘在一起。
 
 ### 桌宠怎么分
 
