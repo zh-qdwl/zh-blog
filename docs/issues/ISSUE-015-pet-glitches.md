@@ -1,7 +1,7 @@
 ---
 id: ISSUE-015
 title: 桌宠三处小毛病，一次修掉
-status: verified
+status: closed
 owner: leader-my-blog-A班
 涉及: [my-blog]
 负责人: zhanghao
