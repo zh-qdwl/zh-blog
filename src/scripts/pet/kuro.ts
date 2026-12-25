@@ -1,8 +1,9 @@
-// KuroCat 打字猫：下载引擎、启动和停止、换猫、声音、鼠标反馈。键盘反馈在 keys.ts。
+// KuroCat 打字猫：下载引擎、启动和停止、换猫、声音、鼠标反馈。键盘在 keys.ts，鼠标按键的松开在 mouse.ts。
 // 全站只有这个文件能引用 src/vendor/ 的引擎，而且只能动态引用：选中打字猫才下载。
 
 import { petCatName } from '../../lib/pet-cats';
 import { trackKeys } from './keys';
+import { trackMouse } from './mouse';
 
 const KEY_KURO_SKIN = 'kuro-skin';       // 打字猫当前皮肤 id
 const KEY_SOUND = 'kuro-sound';
@@ -16,6 +17,7 @@ export function createKuro(onSkinChange: () => void) {
   let kuro: import('../../vendor/kurocat/engine/catEngine').KuroCatEngine | null = null;
   let kuroLoading = false;
   let keys: ReturnType<typeof trackKeys> | null = null;
+  let mouse: ReturnType<typeof trackMouse> | null = null;
   let soundOn = false;
   let kuroSkinId = 'black';
   let kuroCats: import('../../vendor/kurocat/engine/catSkins').CatSkinConfig[] = [];
@@ -47,7 +49,9 @@ export function createKuro(onSkinChange: () => void) {
   }
 
   function stopKuro() {
-    keys?.releaseAll(); // 停了以后松开的事件不一定收得到，不先补上，叫回来还会卡着
+    // 停了以后松开的事件不一定收得到，不先补上，叫回来还会卡着
+    keys?.releaseAll();
+    mouse?.releaseAll();
     kuro?.stop();
   }
 
@@ -78,6 +82,7 @@ export function createKuro(onSkinChange: () => void) {
 
     const kuroActive = () => widget()?.dataset.pet === 'kuro' && widget()?.dataset.mode === '2d';
     keys = trackKeys(kuro, mods.keyboardEventToVk, kuroActive);
+    mouse = trackMouse(kuro);
 
     // 眼睛跟着全页鼠标走；猫身上做摸头/点击，页面其它地方点击也反馈到猫爪。
     window.addEventListener('pointermove', (e) => {
@@ -110,10 +115,7 @@ export function createKuro(onSkinChange: () => void) {
         // 大肥鱼（鲸鱼娘）的命中检测在非 peek 状态返回 null，
         // 点它身体时手动触发开心表情，保证「点了有反应」。
         if (!zone && kuroSkinId === 'dafeiyu') kuro.triggerHappyDemo(2200);
-      } else kuro.onMouseDown(e.button === 2 ? 'right' : 'left');
-    });
-    window.addEventListener('pointerup', () => {
-      if (kuro && kuroActive()) kuro.onMouseUp('left');
+      } else mouse?.press(e.button === 2 ? 'right' : 'left');
     });
     kuroStage()?.addEventListener('pointerleave', () => {
       kuro?.setTailPickerHover(null);
