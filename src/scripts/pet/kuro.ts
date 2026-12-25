@@ -1,5 +1,8 @@
-// KuroCat 打字猫：下载引擎、启动和停止、换猫、声音、键盘和鼠标反馈。
+// KuroCat 打字猫：下载引擎、启动和停止、换猫、声音、鼠标反馈。键盘反馈在 keys.ts。
 // 全站只有这个文件能引用 src/vendor/ 的引擎，而且只能动态引用：选中打字猫才下载。
+
+import { petCatName } from '../../lib/pet-cats';
+import { trackKeys } from './keys';
 
 const KEY_KURO_SKIN = 'kuro-skin';       // 打字猫当前皮肤 id
 const KEY_SOUND = 'kuro-sound';
@@ -12,6 +15,7 @@ export function createKuro(onSkinChange: () => void) {
 
   let kuro: import('../../vendor/kurocat/engine/catEngine').KuroCatEngine | null = null;
   let kuroLoading = false;
+  let keys: ReturnType<typeof trackKeys> | null = null;
   let soundOn = false;
   let kuroSkinId = 'black';
   let kuroCats: import('../../vendor/kurocat/engine/catSkins').CatSkinConfig[] = [];
@@ -42,7 +46,10 @@ export function createKuro(onSkinChange: () => void) {
     return enginePromise;
   }
 
-  function stopKuro() { kuro?.stop(); }
+  function stopKuro() {
+    keys?.releaseAll(); // 要在停引擎之前：松键会让引擎再画几帧
+    kuro?.stop();
+  }
 
   async function bootKuro() {
     if (kuro || kuroLoading) { kuro?.start(); return; }
@@ -69,23 +76,8 @@ export function createKuro(onSkinChange: () => void) {
       return;
     }
 
-    const { keyboardEventToVk } = mods;
     const kuroActive = () => widget()?.dataset.pet === 'kuro' && widget()?.dataset.mode === '2d';
-    window.addEventListener('keydown', (e) => {
-      const el = e.target as HTMLElement | null;
-      const tag = el?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
-      if (!kuroActive()) return;
-      const vk = keyboardEventToVk(e);
-      if (vk !== null) kuro?.onKeyDown(vk, e.repeat);
-    });
-    window.addEventListener('keyup', (e) => {
-      const el = e.target as HTMLElement | null;
-      const tag = el?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
-      const vk = keyboardEventToVk(e);
-      if (vk !== null) kuro?.onKeyUp(vk);
-    });
+    keys = trackKeys(kuro, mods.keyboardEventToVk, kuroActive);
 
     // 眼睛跟着全页鼠标走；猫身上做摸头/点击，页面其它地方点击也反馈到猫爪。
     window.addEventListener('pointermove', (e) => {
@@ -180,7 +172,7 @@ export function createKuro(onSkinChange: () => void) {
       cycleKuroSkin();
     },
     toggleSound: () => setSound(!soundOn),
-    /** 当前这只猫的名字；引擎还没下载时只知道 id */
-    name: () => kuroCats.find((c) => c.id === kuroSkinId)?.name ?? kuroSkinId,
+    /** 当前这只猫的名字，不用等引擎下载 */
+    name: () => petCatName(kuroSkinId),
   };
 }

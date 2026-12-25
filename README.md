@@ -33,7 +33,7 @@ src/
                         #（评论线路径归一化 + 评论配置必填字段校验）这类纯函数
 ├── build/              # 只在构建时运行的插件：表格容器、代码高亮、站点地图的更新日期
 ├── scripts/            # 客户端交互小脚本（卡片光晕、加载点、划词小花、代码复制）
-│   └── pet/           # 左下角桌宠：widget 入口、kuro 打字猫、panel 控制面板
+│   └── pet/           # 左下角桌宠：widget 入口、kuro 打字猫、keys 打字猫的按键、panel 控制面板
 ├── vendor/             # 第三方引擎（kurocat 桌宠，含 LICENSE）
 ├── pages/              # 路由页面，见下方「页面路由」
 └── styles/             # tokens（配色变量）/ base（重置与排版）/ layout（网格与断点）
