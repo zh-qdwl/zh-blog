@@ -1,5 +1,5 @@
 // 左下角桌宠的入口：看板娘、两种桌宠的切换、按钮、初始化。
-// 打字猫在 kuro.ts，控制面板的展开和收起在 panel.ts，界面和样式在 src/components/ModelWidget.astro。
+// 打字猫在 kuro.ts，它的按键在 keys.ts，控制面板的展开和收起在 panel.ts，界面和样式在 src/components/ModelWidget.astro。
 
 import { isKeyboardActivation } from '../../lib/pet-panel';
 import { createKuro } from './kuro';
@@ -40,7 +40,7 @@ function initPetWidget(): void {
     // 无版本号引用等于把线上稳定性押在别人一次 push 上；也少一个跨域往返。
     s.src = '/live2d.min.js';
     s.onload = () => { l2dLoading = false; cb(); };
-    s.onerror = () => { l2dLoading = false; document.getElementById('ms-refresh')?.classList.remove('is-loading'); };
+    s.onerror = () => { l2dLoading = false; };
     document.head.appendChild(s);
   }
 
@@ -167,16 +167,17 @@ function initPetWidget(): void {
     document.getElementById('ms-refresh')?.classList.toggle('is-loading', on);
     skinBtn()?.classList.toggle('is-loading', on);
   }
-  document.getElementById('ms-refresh')?.addEventListener('click', () => {
+  // 刷新和换装共用一个计时：最后一次点击处理完，再过 1.2 秒两个按钮一起停。
+  // 不等库下载好；换模型会占用约 0.1 秒，所以先换再计时。
+  let loadingTimer = 0;
+  function remount(skin: string) {
     setLoading(true);
-    const skin = currentSkin ?? getSavedSkin();
-    ensureLib(() => { mount(skin); setTimeout(() => setLoading(false), 1200); });
-  });
-  document.getElementById('ms-skin')?.addEventListener('click', () => {
-    setLoading(true);
-    const next = MODELS[(skinIndex + 1) % MODELS.length];
-    ensureLib(() => { mount(next); setTimeout(() => setLoading(false), 1200); });
-  });
+    ensureLib(() => mount(skin));
+    window.clearTimeout(loadingTimer);
+    loadingTimer = window.setTimeout(() => setLoading(false), 1200);
+  }
+  document.getElementById('ms-refresh')?.addEventListener('click', () => remount(currentSkin ?? getSavedSkin()));
+  document.getElementById('ms-skin')?.addEventListener('click', () => remount(MODELS[(skinIndex + 1) % MODELS.length]));
 
   function getSavedSkin(): string {
     const s = localStorage.getItem(KEY_SKIN);

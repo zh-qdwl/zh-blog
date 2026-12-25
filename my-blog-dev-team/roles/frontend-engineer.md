@@ -23,10 +23,11 @@ npm run dev       # 本地看页面 http://localhost:4321
 
 ## 坑
 
-- `.astro` 组件没有单测，改了靠 `npm run build` + 本地预览看效果。
+- `.astro` 组件没有单测，改了靠 `npm run build` + 本地预览看效果。用脚本启动 Chrome 自测前，先看 `test-engineer.md`「常见坑」里 `Local State` 那一条，否则可能锁定 Windows 账户。
 - `.astro` 的 `<style>` 会加 `data-astro-cid` 作用域：`<script>` 里 `createElement` 造的动态节点没有这个属性，动态节点上的样式选择器要写成 `.results :global(a)` 这种（`src/styles/scoped-styles.test.ts` 会拦未包 `:global()` 的动态类名/标签）。父组件的样式要选子组件里的元素也得这样写，如 `FriendRows.astro` 的 `:global(.f-avatar)`，这种单测不拦。
 - 桌宠面板展开只认「指针 hover（延迟 120ms 开 / 160ms 关）」与「键盘可见焦点（立即）」：延迟时间和键盘判断在 `src/lib/pet-panel.ts`，展开收起在 `src/scripts/pet/panel.ts`（行为单测 `panel.test.ts`），展开规则挂在 `data-panel='open'|'closed'` 上；别再用 `:focus-within` 当展开条件（`src/lib/pet-panel.test.ts` 会拦旧写法）。
-- 桌宠的界面和样式在 `ModelWidget.astro`，脚本在 `src/scripts/pet/`：`widget.ts` 是入口，管看板娘、切换和按钮；`kuro.ts` 是打字猫，只有它能引用 `src/vendor/`，而且要用 `import()`，写成普通 `import` 每个页面都会下载引擎。
+- 桌宠的界面和样式在 `ModelWidget.astro`，脚本在 `src/scripts/pet/`：`widget.ts` 是入口，管看板娘、切换和按钮；`kuro.ts` 是打字猫，只有它能引用 `src/vendor/`，而且要用 `import()`，写成普通 `import` 每个页面都会下载引擎；`keys.ts` 是打字猫的按键，按下的键要保证最后都松开（`keys.test.ts`）。猫的名字在 `src/lib/pet-cats.ts` 另存了一份，升级引擎后要对上（`pet-cats.test.ts` 会拦）。
+- 看板娘的「刷新」和「换装」共用 `widget.ts` 里的一个计时：最后一次点击后 1.2 秒，两个按钮的转圈一起停。这个计时没有单测，改了要在浏览器里试：两个按钮换着点、同一个连点、拦下 `/live2d.min.js` 让它慢或取不到。
 - 桌宠始终显示，`ModelWidget.astro` 和 `src/scripts/pet/` 里别加页脚临近就隐藏的代码（`src/lib/pet-panel.test.ts` 会拦）。不挡内容靠 `src/styles/layout.css`：页脚内容居中，侧栏在会挡到的宽度底部留 80px。这 80px 按页脚高度、`main` 下内边距和桌宠外框尺寸算，只有 7px 余量，改其中任何一个都要重算；单测只守这个数值，发现不了它们变了。
 - 文章页两栏 `.layout-toc` 的文章列用 `var(--maxw-prose)`，别写成 `1fr`，否则多出来的宽度会变成文章和目录之间的空白（`src/styles/layout.test.ts` 会拦）。
 - Twikoo 评论样式在 `src/styles/comments.css` 的 `/* ===== Twikoo ===== */` 段：每条声明必须带 `!important`、每条选择器以 `.twikoo` 开头（类名来自 Twikoo 1.7.19 产物，`src/styles/comments-css.test.ts` 会拦）；改样式不动 Twikoo 版本号。
