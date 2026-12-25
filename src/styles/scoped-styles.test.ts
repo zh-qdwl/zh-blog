@@ -310,7 +310,7 @@ describe('Astro 作用域样式不能落到动态创建的节点上', () => {
     for (const t of ['a', 'li', 'span']) expect(dynTags.has(t), `应识别动态-only 标签 ${t}`).toBe(true);
   });
 
-  it('自检：脚本搬到别的文件里，造的节点照样要查；桌宠的四个文件都读到了', () => {
+  it('自检：脚本搬到别的文件里，造的节点照样要查；桌宠的六个文件都读到了', () => {
     const moved = LEGACY_SAMPLE.replace(/<script>[\s\S]*<\/script>/, "<script>import '../scripts/x';</script>");
     expect(analyzeSource(moved).violations).toEqual([]);
     const hits = analyzeSource(moved, extractBlocks(LEGACY_SAMPLE, 'script')).violations.map((v) => `${v.kind}:${v.name}`);
@@ -318,7 +318,7 @@ describe('Astro 作用域样式不能落到动态创建的节点上', () => {
 
     const pet = analyzeFile(join(SRC_ROOT, 'components', 'ModelWidget.astro'));
     const names = [...pet.imported].map((f) => relative(SCRIPTS_DIR, f).replaceAll('\\', '/')).sort();
-    expect(names).toEqual(['pet/keys.ts', 'pet/kuro.ts', 'pet/panel.ts', 'pet/widget.ts']);
+    expect(names).toEqual(['pet/keys.ts', 'pet/kuro.ts', 'pet/live2d.ts', 'pet/mouse.ts', 'pet/panel.ts', 'pet/widget.ts']);
   });
 
   it('src/**/*.astro（排除 vendor）里，动态节点没有落入非 :global(...) 的作用域选择器', () => {

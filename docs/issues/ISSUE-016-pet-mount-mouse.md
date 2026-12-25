@@ -1,7 +1,7 @@
 ---
 id: ISSUE-016
 title: 桌宠换装后人物不出来、右键卡住等三处，一次修掉
-status: open
+status: fixed
 owner: leader-my-blog-A班
 涉及: [my-blog]
 负责人: zhanghao
