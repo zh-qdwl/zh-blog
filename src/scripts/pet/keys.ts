@@ -1,7 +1,7 @@
 // 打字猫的按键：把页面上的按下和松开告诉引擎。
 //
 // 按下时焦点在页面上，松开时不一定还能收到：焦点可能进了输入框（Ctrl+K 打开搜索）、别的窗口或 iframe，
-// macOS 按着 Command 时别的键松开也不发事件。所以自己记住哪些键还按着，收不到松开时补上，
+// macOS 按着 Command 时别的键松开也不发事件，大写锁定键可能只发按下。所以自己记住哪些键还按着，收不到松开时补上，
 // 否则猫会一直停在按键的样子（ISSUE-015）。
 
 type KeyEngine = { onKeyDown(vk: number, repeat: boolean): void; onKeyUp(vk: number): void };
@@ -33,6 +33,7 @@ export function trackKeys(
     if (vk === null) return;
     held.add(vk);
     engine.onKeyDown(vk, e.repeat);
+    if (e.key === 'CapsLock') release(vk); // 不等松开事件，macOS 上可能不发
   });
   // 松开时不看焦点在哪，只看有没有记过
   window.addEventListener('keyup', (e) => {

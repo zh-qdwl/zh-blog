@@ -47,7 +47,7 @@ export function createKuro(onSkinChange: () => void) {
   }
 
   function stopKuro() {
-    keys?.releaseAll(); // 要在停引擎之前：松键会让引擎再画几帧
+    keys?.releaseAll(); // 停了以后松开的事件不一定收得到，不先补上，叫回来还会卡着
     kuro?.stop();
   }
 

@@ -8,6 +8,7 @@ const INPUT = { tagName: 'INPUT' };
 const K = 75;
 const CTRL = 17;
 const META = 91;
+const CAPS = 20;
 
 function boot() {
   const win = new EventTarget();
@@ -94,6 +95,17 @@ describe('打字猫的按键', () => {
     q.down(K);
     q.up(CTRL, PAGE, { key: 'Control' });
     expect([...q.engine.held]).toEqual([K]);
+  });
+
+  it('大写锁定键：按下后马上松开，不等松开事件（macOS 上可能不发）；还按着的别的键不受影响', () => {
+    const p = boot();
+    p.down(K);
+    p.down(CAPS, PAGE, { key: 'CapsLock' });
+    expect(p.engine.log).toEqual(['按下 75', '按下 20', '松开 20']);
+    expect([...p.engine.held]).toEqual([K]);
+    // Windows 上松开事件会来，不重复通知
+    p.up(CAPS, PAGE, { key: 'CapsLock' });
+    expect(p.engine.log).toHaveLength(3);
   });
 
   it('releaseAll()：停止打字猫时补上松开；之后再按照常工作', () => {
