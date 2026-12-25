@@ -67,7 +67,7 @@
   --text: #1f2328;
   --text-soft: #5b6b7f;
   --code-bg: #f6f8fa;
-  /* 代码高亮里换掉的两种颜色（src/lib/code-highlight.ts）。代码块底色是主题自带的 #fff / #24292e，
+  /* 代码高亮里换掉的两种颜色（src/build/code-highlight.ts）。代码块底色是主题自带的 #fff / #24292e，
      对它要 ≥4.5:1（code-highlight.test.ts 守着），不是对 --code-bg */
   --code-comment: #6a737d;
   --code-variable: #bc4c00;

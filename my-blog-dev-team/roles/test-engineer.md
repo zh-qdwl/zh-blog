@@ -26,6 +26,8 @@
 - 测复制时，用例要串行跑：同一个浏览器里的页面共用剪贴板。Windows 剪贴板会把换行变成 `\r\n`，比对时忽略。复制失败也要测：让 `navigator.clipboard` 不可用、`document.execCommand('copy')` 返回 `false` 或抛错，按钮不该显示「已复制」；再用键盘操作一遍，看失败后按 Tab 会不会跳回页面开头。
 - 在生产地址每打开一次文章页，真实浏览量就加一。线上复核不是在验浏览量时，拦掉评论服务的请求（地址是 `src/consts.ts` 的 `envId`）。
 - 模拟评论脚本取不到：拦 `cdn.jsdelivr.net` 上路径含 `twikoo` 的请求，规则要能匹配重试时带的 `?retry=1`。评论出没出来，看 `#comments` 里有没有 `.tk-submit`，别找 `#twikoo-mount`，Twikoo 初始化后会换掉它。
-- 被测分支改过 `src/lib/code-highlight.ts` 或 `src/lib/table-wrap.ts` 时，构建前先删 `node_modules/.astro`，否则测到的是旧结果。
+- 友链页评论区的加载动画（点阵）是抢时间出来的：它的脚本只晚 40 毫秒，打开 30 次就从 30 次都出现掉到 13 次。改了 `BaseLayout.astro` 的脚本，或让几段脚本共用了文件，要重新打开友链页 30 次数一遍，不少于 27 次。留言页本来就没有这个动画。
+- 重构类改动可以拿构建结果和改动前逐字节比。两边要在同一天构建：首页「近 30 天更新」按日期算。首页「已运行」的数字（`data-uptime`）每次构建都会变，比的时候忽略。
+- 被测分支改过 `src/build/code-highlight.ts` 或 `src/build/table-wrap.ts` 时，构建前先删 `node_modules/.astro`，否则测到的是旧结果。
 - 本机不计数也不显示浏览量。要在本机验它，照 `docs/specs/SPEC-3-article-page-extras.md` §5「怎么测才不碰线上数据」：正式域名 + 本机 `dist/` + 假计数服务。
 - 评论四档 provider（`COMMENTS.provider`）：当前配置是 `twikoo`（`COMMENTS.provider = 'twikoo'`，`envId` 已配）；四档由 `COMMENTS.provider` 一行切换，`none` 是零后端静态卡档。

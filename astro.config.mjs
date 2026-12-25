@@ -1,14 +1,14 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import { collectLastmods } from './src/lib/lastmods';
-import { rehypeTableWrap } from './src/lib/table-wrap';
-import { codeTransformers } from './src/lib/code-highlight';
+import { collectLastmods } from './src/build/lastmods';
+import { rehypeTableWrap } from './src/build/table-wrap';
+import { codeTransformers } from './src/build/code-highlight';
 
 // 站点地址用于生成 RSS、站点地图和绝对链接（canonical / og:url）
 const SITE = 'https://blog.zhgyx.dpdns.org';
 
-// frontmatter 的 lastmod 提取在 src/lib/lastmods.ts（递归遍历 + id 规则对齐 glob loader，可单测）
+// frontmatter 的 lastmod 提取在 src/build/lastmods.ts（递归遍历 + id 规则对齐 glob loader，可单测）
 const lastmods = collectLastmods('./src/content/blog');
 const latestOverall = [...lastmods.values()].sort().pop();
 
@@ -29,7 +29,7 @@ export default defineConfig({
     }),
   ],
   markdown: {
-    // 表格包 .table-scroll 横向滚动容器（src/lib/table-wrap.ts）
+    // 表格包 .table-scroll 横向滚动容器（src/build/table-wrap.ts）
     rehypePlugins: [rehypeTableWrap],
     shikiConfig: {
       // 代码高亮主题：亮色用 github-light，暗色用 github-dark
@@ -38,7 +38,7 @@ export default defineConfig({
         dark: 'github-dark',
       },
       wrap: true,
-      // 太浅的文字颜色换成令牌、层级图加标记（src/lib/code-highlight.ts，改完它要删 node_modules/.astro 再构建）
+      // 太浅的文字颜色换成令牌、层级图加标记（src/build/code-highlight.ts，改完它要删 node_modules/.astro 再构建）
       transformers: codeTransformers,
     },
   },

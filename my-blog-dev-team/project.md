@@ -30,7 +30,7 @@
 
 **合入前 · 本机门禁（必须过）**
 
-1. `npm test` —— Vitest 单测（纯 TS 数据层：`src/lib/`、tokens 等）。
+1. `npm test` —— Vitest 单测（纯 TS 数据层：`src/lib/`、tokens、代码分层等）。
 2. `npm run build` —— Astro 构建进 `dist/`，构建过 = 页面能出。
 3. `npm run check` —— `astro check` 类型检查，0 error。
 4. `npm run dev` —— 本地起 http://localhost:4321 看页面（需要肉眼看效果的项）。
@@ -49,7 +49,7 @@
 | 本机路径变量 | `~/.claude/my-blog-local.env`（模板 [`my-blog-local.env.example`](my-blog-local.env.example)） |
 | 开 PR | [`scripts/open-pr.sh`](scripts/open-pr.sh)（`gh pr create`，目标 `master`） |
 | 各角色在本项目的补充 | [`roles/`](roles/) |
-| 站点的内容与配置入口 | `src/consts.ts`（站点标题、导航、社交、`COMMENTS`、Hero 配置）· `astro.config.mjs`（site、sitemap）· `src/content/blog/`（文章） |
+| 站点的内容与配置入口 | `src/consts.ts`（站点标题、导航、社交、`COMMENTS`、Hero 配置）· `src/data/friends.ts`（友链）· `src/data/places.ts`（「关于博主」页的地点和照片）· `astro.config.mjs`（site、sitemap）· `src/content/blog/`（文章） |
 
 **用到才查，不要通读**：[`knowledge/hard-constraints.md`](knowledge/hard-constraints.md)（写需求、出原型、写方案时逐条对）。
 

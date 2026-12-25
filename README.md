@@ -10,7 +10,7 @@ npm run dev      # 启动本地预览，打开 http://localhost:4321
 npm run build    # 生成静态站点到 dist/
 npm run check    # Astro / TypeScript 类型检查（astro check）
 npm run preview  # 预览构建结果
-npm test         # 运行单元测试（纯数据层 lib/、样式变量 tokens.css 等）
+npm test         # 运行单元测试（纯数据层 lib/、样式变量 tokens.css、代码分层等）
 ```
 
 ## 目录结构
@@ -20,6 +20,7 @@ src/
 ├── consts.ts          # 站点标题、导航、社交链接（先改这里，含 SITE_START 建站日期、
                         # AUTHOR_ROLE 身份描述，gitee/juejin/csdn 等可选社交字段，
                         # 以及首页整屏 Hero 的 HERO_IMAGE / HERO_FOCUS / HERO_TAGLINES）
+├── data/              # 平时会改的两份清单：friends.ts 友链、places.ts「关于博主」页的地点和照片
 ├── assets/about/      # 「关于博主」页的照片，怎么补见下方专门一节
 ├── content/blog/      # 所有文章（Markdown），新增文章就放这里
 ├── content/activity/  # 网站动态条目（frontmatter：date / title / description / draft）
@@ -30,7 +31,9 @@ src/
 ├── lib/                # 数据层：读取/排序/分组文章供页面和搜索索引复用，
                         # 也含 contrast.ts（配色对比度计算）、comments.ts
                         #（评论线路径归一化 + 评论配置必填字段校验）这类纯函数
+├── build/              # 只在构建时运行的插件：表格容器、代码高亮、站点地图的更新日期
 ├── scripts/            # 客户端交互小脚本（卡片光晕、加载点、划词小花、代码复制）
+│   └── pet/           # 左下角桌宠：widget 入口、kuro 打字猫、panel 控制面板
 ├── vendor/             # 第三方引擎（kurocat 桌宠，含 LICENSE）
 ├── pages/              # 路由页面，见下方「页面路由」
 └── styles/             # tokens（配色变量）/ base（重置与排版）/ layout（网格与断点）
@@ -41,6 +44,33 @@ my-blog-dev-team/     # 研发团队项目层：项目卡、角色补充、硬�
 public/               # 静态资源（favicon、首页整屏 Hero 的底图等）
 astro.config.mjs      # 站点地址 site、集成配置
 ```
+
+### 代码分层
+
+每个目录能引用谁是定好的，`src/layers.test.ts` 会检查：`npm test` 时有不该有的引用就报错，并指出文件名。
+
+| 目录 | 放什么 | 能引用 |
+|---|---|---|
+| `src/consts.ts`、`src/data/`（下面叫「配置与内容」） | 站点配置、手写的内容清单和它们的类型 | 只能互相引用 |
+| `src/lib/` | 计算和判断，不碰浏览器和文件。只有 `posts.ts`、`activity.ts` 可以读内容集合 | 配置与内容、`lib` |
+| `src/build/` | 只在构建时运行的插件，可以用 `node:` 模块 | `lib`、`build` |
+| `src/scripts/` | 只在浏览器里运行的代码。只有 `pet/kuro.ts` 可以引用 `vendor` 里的打字猫引擎，而且只能用 `import()`，这样选中打字猫才下载 | `lib`、`scripts` |
+| `src/components/` | 界面 | 配置与内容、`lib`、`scripts`、`components` |
+| `src/layouts/` | 页面骨架 | 同上，加 `layouts`、`styles` |
+| `src/pages/` | 路由。只有文章页可以从 `astro:content` 引用 `render` | 配置与内容、`lib`、`scripts`、`components`、`layouts` |
+| `src/styles/` | 全站样式 | 只能引用自己 |
+| `src/vendor/` | 第三方代码 | 只能引用自己 |
+| `src/content.config.ts` | 文章与网站动态的字段定义 | 只能引用 Astro 自己的包 |
+| `astro.config.mjs` | 站点构建配置 | `build` |
+
+检查只读 `.ts`、`.js`、`.mjs`、`.astro`，不读 `.css`。单测可以随意引用，但别的文件不能引用单测。
+
+- `.astro` 里的打包脚本（没写 `is:inline` 的 `<script>`）在浏览器里运行，只能引用 `lib` 和 `scripts`。
+- 两段打包脚本不要共用同一个文件，Astro 会把它们拆成外部 `.js`，运行得更晚。确认没有影响的，登记在 `src/layers.test.ts` 的 `SHARED_BY_SCRIPTS`。
+- 双下划线开头的名字（如 `__createDotLoader`）只给挂在 `window` 上的东西用，都要登记在 `src/env.d.ts`；普通变量别这样起名，也会报错。
+- 文件之间不能循环引用，`src/vendor/` 内部除外。引用路径要直接写明，用变量拼出来的会报错。
+- 在 `src/` 下新建放代码的目录，要在 `src/layers.test.ts` 的 `LAYERS` 里加一层，上面的表也一起改。
+- 确实需要例外时，在 `src/layers.test.ts` 的 `EXCEPTIONS` 里写明文件名和原因。
 
 ### 页面路由
 
@@ -58,7 +88,7 @@ astro.config.mjs      # 站点地址 site、集成配置
 
 ## 第一次使用要改的地方
 
-1. `src/consts.ts` —— 站点标题、你的名字、GitHub / 邮箱链接
+1. `src/consts.ts` —— 站点标题、你的名字、GitHub / 邮箱链接；友链和「关于博主」页的地点在 `src/data/`
 2. `astro.config.mjs` —— 把 `site` 改成你的正式网址
 3. `src/content/blog/` —— 删掉现有文章，写你自己的
 
@@ -112,7 +142,7 @@ astro.config.mjs      # 站点地址 site、集成配置
 
 ## 给「关于博主」页补照片
 
-家乡的三处地点写在 `src/consts.ts` 的 `PLACES` 里，没有照片的地点只显示名称和说明。补一张照片做两步，再照常提 PR：
+家乡的三处地点写在 `src/data/places.ts` 的 `PLACES` 里，没有照片的地点只显示名称和说明。补一张照片做两步，再照常提 PR：
 
 1. 把照片放进 `src/assets/about/`。JPG、PNG、WebP 都行；iPhone 的 `.heic` 要先转成 JPG。
 2. 在 `PLACES` 里找到那个地点，去掉 `photo` 前面的 `//`，改两处：`file` 写文件名（大小写要和文件一致），`alt` 写画面里有什么。摄影者已经写好「昊」。
@@ -127,7 +157,7 @@ astro.config.mjs      # 站点地址 site、集成配置
 
 ## 加一条友链
 
-在 `src/consts.ts` 的 `FRIEND_LINKS` 里加一项，填四样：`name` 名称、`href` 链接、`desc` 简介、`avatar` 头像，再照常提 PR。友链只显示在友链页（`/friends`）。
+在 `src/data/friends.ts` 的 `FRIEND_LINKS` 里加一项，填四样：`name` 名称、`href` 链接、`desc` 简介、`avatar` 头像，再照常提 PR。友链只显示在友链页（`/friends`）。
 
 - **排版不用管**：友链页 1–3 条每条占一整行，4 条起排两列，窗口 ≤640px 总是一列；名称和简介放不下就换行，不会被截断。
 - **头像可以不填**，没填或取不到时显示名称的第一个字。外站地址不稳定的话，把图放进 `public/`，`avatar` 写本站路径（如 `/friend-tudou.webp`）；对方以后换了头像，这里不会跟着变。
@@ -185,7 +215,7 @@ tags: ['标签一', '标签二']
 
 文件名就是文章的网址。文章上线后再改文件名，要在 `public/_redirects` 里加上旧网址的跳转，带斜杠和不带斜杠各一条。
 
-Markdown 表格照常写：构建时 rehype 插件 `src/lib/table-wrap.ts` 会给每张表包一层 `.table-scroll` 横向滚动容器。桌面端与原来一致；≤640px 窄屏表格等分列宽、最小宽 520px，在容器内左右滑动（可键盘聚焦），页面本身不横向溢出。
+Markdown 表格照常写：构建时 rehype 插件 `src/build/table-wrap.ts` 会给每张表包一层 `.table-scroll` 横向滚动容器。桌面端与原来一致；≤640px 窄屏表格等分列宽、最小宽 520px，在容器内左右滑动（可键盘聚焦），页面本身不横向溢出。
 
 代码块里太长的行会自动折行。用 `├──`、`└──` 画的层级图例外：它不折行，放不下就左右滑动，文章里不用写任何标记。
 
